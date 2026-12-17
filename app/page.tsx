@@ -27,7 +27,7 @@ export default function Home() {
   ]);
   const fileRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const { messages, input, handleInputChange, handleSubmit, isLoading, setMessages } = useChat();
+  const { messages, input, handleInputChange, handleSubmit, isLoading, setMessages, setInput } = useChat();
 
   useEffect(() => {
     if (inputRef.current) {
@@ -60,12 +60,8 @@ export default function Home() {
   };
 
   const sendSuggestion = (prompt: string) => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-    if (inputRef.current && setter) {
-      setter.call(inputRef.current, prompt);
-      inputRef.current.dispatchEvent(new Event("input", { bubbles: true }));
-      inputRef.current.focus();
-    }
+    setInput(prompt);
+    inputRef.current?.focus();
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
