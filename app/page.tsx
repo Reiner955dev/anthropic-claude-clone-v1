@@ -18,7 +18,7 @@ const suggestions = [
 export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
-  const [selectedModel, setSelectedModel] = useState("claude-2-100k");
+  const [selectedModel, setSelectedModel] = useState("orbit-preview");
   const [files, setFiles] = useState<any[]>([]);
   const [showTools, setShowTools] = useState(false);
   const [functions, setFunctions] = useState([
@@ -116,7 +116,7 @@ export default function Home() {
             </button>
             {modelMenuOpen && <div className="model-menu">
               <div className="model-menu-title">Modelo de conversación</div>
-              <button className="model-choice selected" onClick={() => { setSelectedModel("claude-2-100k"); setModelMenuOpen(false); }}>
+              <button className="model-choice selected" onClick={() => { setSelectedModel("orbit-preview"); setModelMenuOpen(false); }}>
                 <span className="model-dot" /><span><strong>Orbit Preview</strong><small>Interfaz en modo demostración</small></span>
               </button>
               <p>La conexión con el modelo neuronal se configura en el servidor.</p>
