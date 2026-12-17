@@ -1,21 +1,16 @@
 import './globals.css'
-import { Inter } from 'next/font/google'
-
-const inter = Inter({ subsets: ['latin'] })
 
 export const metadata = {
-  title: 'Claude + Langchain',
-  description: 'Claude Inspired UI Kit for Langchain apps.'
+  title: 'Orbit AI — Tu espacio de inteligencia',
+  description: 'Piensa, crea, aprende y explora con Orbit AI.',
+  applicationName: 'Orbit AI',
+  themeColor: '#f8f8f6'
 }
 
-export default function RootLayout({
-  children
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="{inter.className}" style={{ backgroundColor: "#efede6" }}>{children}</body>
+    <html lang="es">
+      <body>{children}</body>
     </html>
   )
 }
