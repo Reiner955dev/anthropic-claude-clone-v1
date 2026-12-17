@@ -4,7 +4,12 @@ export const metadata = {
   title: 'Orbit AI — Tu espacio de inteligencia',
   description: 'Piensa, crea, aprende y explora con Orbit AI.',
   applicationName: 'Orbit AI',
-  themeColor: '#f8f8f6'
+  themeColor: '#f4f6f2',
+  icons: {
+    icon: '/orbit-icon.svg',
+    shortcut: '/orbit-icon.svg',
+    apple: '/orbit-icon.svg'
+  }
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
