@@ -1,458 +1,189 @@
 "use client";
 
-// 1. Import necessary modules and components
 import { useChat } from "ai/react";
-import { useState, useEffect } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import {
-  Function,
-  Paperclip,
-  ArrowFatRight,
-  XCircle,
-  Circle,
-  CheckCircle,
-  User,
+  ArrowUp, Plus, MagnifyingGlass, ChatCircleDots, CaretDown,
+  Paperclip, SlidersHorizontal, GearSix, UserCircle, SidebarSimple,
+  Sparkle, X, Globe, Code, BookOpen, ClockCounterClockwise
 } from "@phosphor-icons/react";
 
-// 2. Define the ModelSelector component
-function ModelSelector({ onSelectModel }) {
-  // 3. Initialize state for the currentModel
-  const [currentModel, setCurrentModel] = useState({
-    model: "claude-2-100k",
-    src: "anthropic-logo.png",
-    alt: "Anthropic Logo",
-  });
+const suggestions = [
+  { icon: BookOpen, title: "Explícame algo complejo", prompt: "Explícame un tema complejo de forma sencilla, con ejemplos." },
+  { icon: Code, title: "Ayúdame con código", prompt: "Ayúdame a revisar y mejorar este código: " },
+  { icon: Globe, title: "Investiga un tema", prompt: "Ayúdame a investigar este tema y separar hechos de opiniones: " },
+  { icon: Sparkle, title: "Dame ideas creativas", prompt: "Dame ideas originales para un proyecto nuevo." },
+];
 
-  // 4. Define modelSelection array
-  const modelSelection = [
-    {
-      model: "claude-2-100k",
-      src: "anthropic-logo.png",
-      alt: "Anthropic Logo",
-    },
-    {
-      model: "gpt-3.5",
-      src: "openai-logo.png",
-      alt: "OpenAI Logo",
-    },
-  ];
-
-  // 5. Define handleClick function
-  const handleClick = () => {
-    const currentIndex = modelSelection.findIndex(
-      (image) => image.src === currentModel.src
-    );
-    const nextIndex = (currentIndex + 1) % modelSelection.length;
-    setCurrentModel(modelSelection[nextIndex]);
-    onSelectModel(modelSelection[nextIndex].model);
-  };
-
-  // 6. Return JSX for ModelSelector component
-  return (
-    <div className="absolute left-0 top-0">
-      <div className="fixed z-10 left-3 top-3 right-3 grid gap-3 grid-cols-[auto_1fr_auto] font-semibold ">
-        <button
-          type="button"
-          className="bg-white rounded-full p-1.5 shadow-element transition-transform ease-in-out active:scale-90 focus:ring outline-none"
-          onClick={handleClick}
-        >
-          <div>
-            <img
-              className="max-w-[35px] max-h-[35px]"
-              src={currentModel.src}
-              alt={currentModel.alt}
-            />
-          </div>
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// 7. Define WelcomeBack component
-function WelcomeBack() {
-  return (
-    <>
-      <h1 className="text-center tracking-tighter mt-8 mb-8 sm:mb-12 text-5xl">
-        Welcome back <span className="animate-pulse">🦜</span>
-      </h1>
-    </>
-  );
-}
-
-// 8. Define VectorSelector component
-function VectorSelector({ onSelectVectorStorage }) {
-  // 9. Initialize state for currentIcon
-  const [currentIcon, setCurrentIcon] = useState({
-    vectorName: "Supabase",
-    src: "supabase-logo.png",
-    alt: "Supabase Logo",
-  });
-
-  // 10. Define iconSelection array
-  const iconSelection = [
-    {
-      vectorName: "Supabase",
-      src: "supabase-logo.png",
-      alt: "Supabase Logo",
-    },
-    {
-      vectorName: "Pinecone",
-      src: "pinecone-logo.png",
-      alt: "Pinecone Logo",
-    },
-  ];
-
-  // 11. Define handleClick function
-  const handleClick = () => {
-    const currentIndex = iconSelection.findIndex(
-      (icon) => icon.src === currentIcon.src
-    );
-    const nextIndex = (currentIndex + 1) % iconSelection.length;
-    setCurrentIcon(iconSelection[nextIndex]);
-    onSelectVectorStorage(iconSelection[nextIndex].vectorName);
-  };
-
-  // 12. Return JSX for VectorSelector component
-  return (
-    <div className="flex items-center bg-uivory-100 py-1 px-2 rounded-full cursor-pointer shadow transition-all ease-in-out active:scale-[0.98] text-ellipsis whitespace-nowrap overflow-x-hidden text-sm text-center mx-1 w-9 h-9  mt-5">
-      <button type="button" onClick={handleClick}>
-        <img src={currentIcon.src} alt={currentIcon.alt} />
-      </button>
-    </div>
-  );
-}
-
-// 13. Define main App component
-export default function App() {
-  // 14. Initialize state variables
-  const [showWelcomeBack, setShowWelcomeBack] = useState(true);
-  const [isInputFocused, setInputFocused] = useState(false);
-  const [files, setFiles] = useState([]);
-  const [showSlideUp, setShowSlideUp] = useState(false);
-  const [selectedModel, setSelectedModel] = useState("gpt-3.5");
-  const [selectedVectorStorage, setSelectedVectorStorage] =
-    useState("Supabase");
+export default function Home() {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [selectedModel, setSelectedModel] = useState("orbit-preview");
+  const [files, setFiles] = useState<any[]>([]);
+  const [showTools, setShowTools] = useState(false);
   const [functions, setFunctions] = useState([
-    { name: "wikipediaQuery", active: false, label: "Wikipedia Search" },
-    { name: "fetchCryptoPrice", active: false, label: "Crypto Price" },
+    { name: "wikipediaQuery", label: "Búsqueda en Wikipedia", active: false },
+    { name: "fetchCryptoPrice", label: "Precio de criptomonedas", active: false },
   ]);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const { messages, input, handleInputChange, handleSubmit, isLoading, setMessages, setInput } = useChat();
 
-  // 15. Define chat related hooks using useChat()
-  const { messages, input, handleInputChange, handleSubmit } = useChat();
-
-  // 16. Handle vector storage selection
-  const handleSelectedVectorStorage = (model) => {
-    setSelectedVectorStorage(model);
-  };
-
-  // 17. Handle model selection
-  const handleModelSelection = (model) => {
-    setSelectedModel(model);
-  };
-
-  // 18. Handle input focus
-  const handleInputFocus = () => {
-    if (!showWelcomeBack) {
-      setShowSlideUp(false);
-    }
-    setInputFocused(true);
-  };
-
-  // 19. Handle input blur
-  const handleInputBlur = () => {
-    setInputFocused(false);
-  };
-
-  // 20. Handle key down event
-  const handleKeyDown = (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key === "k") {
-      setShowWelcomeBack((showWelcomeBack) => !showWelcomeBack);
-    }
-  };
-
-  // 21. Attach keydown event listener
   useEffect(() => {
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
-  // 22. Hide welcome back message if messages are present
-  useEffect(() => {
-    if (messages.length > 0 && showWelcomeBack) {
-      setShowWelcomeBack(false);
+    if (inputRef.current) {
+      inputRef.current.style.height = "auto";
+      inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 180) + "px";
     }
-  }, [messages]);
+  }, [input]);
 
-  // 23. Remove a file from the files state
-  const removeFile = (index) => {
-    setFiles(files.filter((_, i) => i !== index));
+  const startNewChat = () => {
+    setMessages([]);
+    setFiles([]);
+    setShowTools(false);
+    setSidebarOpen(false);
+    inputRef.current?.focus();
   };
 
-  // 24. Handle file change event
-  const handleFileChange = (event) => {
-    const selectedFiles = Array.from(event.target.files).slice(0, 5);
-    const filePromises = selectedFiles.map((file) => {
-      return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const base64File = e.target?.result;
-          if (base64File) {
-            resolve({
-              base64: base64File,
-              title: file.name,
-              filetype: file.type,
-              size: file.size,
-            });
-          }
-        };
-        reader.readAsDataURL(file);
+  const addFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const chosen = Array.from(event.target.files || []).slice(0, 5);
+    Promise.all(chosen.map(file => new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve({
+        base64: String(reader.result || ""),
+        title: file.name,
+        filetype: file.type,
+        size: file.size
       });
-    });
-    Promise.all(filePromises).then((fileObjects) => {
-      setFiles(fileObjects);
-    });
+      reader.readAsDataURL(file);
+    }))).then(items => setFiles(items as any[]));
+    event.target.value = "";
   };
 
-  // 25. Handle icon click
-  const handleIconClick = (index) => {
-    const newFunctions = [...functions];
-    newFunctions[index].active = !newFunctions[index].active;
-    setFunctions(newFunctions);
-    console.log(newFunctions[index]);
+  const sendSuggestion = (prompt: string) => {
+    setInput(prompt);
+    inputRef.current?.focus();
   };
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    handleSubmit(event, {
+      options: { body: { selectedModel, selectedVectorStorage: "Supabase", files, functions } }
+    });
+    setFiles([]);
+  };
+
+  const toggleFunction = (name: string) => {
+    setFunctions(current => current.map(item => item.name === name ? { ...item, active: !item.active } : item));
+  };
+
   return (
-    <>
-      {/* 26. Include ModelSelector Component */}
-      <ModelSelector onSelectModel={handleModelSelection} />
-      {/* 27. Position input bar conditionally on whether it is the welcome screen */}
-      <div
-        className={`max-w-3xl w-full fixed overflow-y-auto ${
-          showWelcomeBack ? "top-28" : "bottom-0"
-        } mx-auto left-1/2 -translate-x-1/2`}
-      >
-        {showWelcomeBack && <WelcomeBack />}
-        {messages.length > 0 && !showWelcomeBack
-          ? messages.map((m, index) => (
-              //  28. Conditional rendering based on user or assistant
-              <div key={m.id} className="mr-3">
-                {m.role === "user" ? (
-                  <>
-                    {/* 29. User message display */}
-                    <div className="flex justify-end">
-                      <div className="flex items-end col-start-3 pb-1 mx-2 opacity-100 transform-none">
-                        <div className="rounded-xl px-3 py-2 break-words text-stone-900 transition-all bg-white place-self-end ">
-                          <div className="contents">
-                            <p className="whitespace-pre-wrap">{m.content}</p>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-end col-start-3 pb-1 mx-2 opacity-100 transform-none">
-                        {/* 30. User avatar */}
-                        <div className="font-bold rounded-full flex items-center justify-center h-8 w-8 text-[14px] bg-ant-primary text-white bg-purple-800">
-                          <User size={18} />
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    {/* 31. Assistant message display */}
-                    <div className="flex justify-start my-2">
-                      <div
-                        className="font-bold rounded-full flex items-center justify-center mx-2 h-8 w-8 text-[14px] bg-white text-whitemx-2 
-                    mt-0.5"
-                      >
-                        🦜
-                      </div>
-                      <div className="col-start-2 grid gap-2 opacity-100 transform-none">
-                        {/* 32. Assistant message content */}
-                        <div
-                          className={`ReactMarkdown rounded-xl px-3 py-2 break-words text-stone-900 transition-all pb-1 grid gap-3 grid-cols-1 max-w-[75ch] bg-white place-self-start`}
-                        >
-                          <div className="contents">
-                            <p className="whitespace-pre-wrap">{m.content}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            ))
-          : null}
-        <div className="bg-white rounded-md py-2 px-2 m-3">
-          <fieldset className="sm:sticky sm:z-10 grid sm:pr-3 sm:grid-flow-col sm:grid-cols-[minmax(0,_1fr)_aufto] sm:gap-2 w-full rounded-3xl top-4 backdrop-blur-xl bg-white disabled:bg-white/50">
-            <form
-              onSubmit={(e) => {
-                handleSubmit(e, {
-                  options: {
-                    body: {
-                      selectedModel,
-                      selectedVectorStorage,
-                      files,
-                      functions,
-                    },
-                  },
-                });
-              }}
-            >
-              {showSlideUp && (
-                <div className="bg-white rounded-md py-2">
-                  {functions.map((icon, index) => (
-                    <label
-                      key={index}
-                      className="flex items-centerpy-0.5 px-0.5 rounded-full cursor-pointer transition-all ease-in-out text-sm"
-                    >
-                      {/* 33. Checkbox for functions */}
-                      <input
-                        type="checkbox"
-                        value={icon.name}
-                        checked={icon.active}
-                        onChange={() => handleIconClick(index)}
-                        className="hidden"
-                        style={{ display: "none" }}
-                      />
-                      <span
-                        className={`mr-2 pt-0.5 text-center ${
-                          icon.active ? "border-black" : "border-black"
-                        }`}
-                      >
-                        {/* 34. Check or circle icon based on function state */}
-                        {icon.active ? (
-                          <CheckCircle size={32} className="" />
-                        ) : (
-                          <Circle size={32} />
-                        )}
-                      </span>
-                      <span className="text-black my-2">{icon.label}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-              {/* 35. Textarea for user input */}
-              <textarea
-                onFocus={handleInputFocus}
-                onBlur={handleInputBlur}
-                className="p-1.5 resize-none focus:outline-none w-full h-8"
-                value={input}
-                placeholder="Message..."
-                onChange={handleInputChange}
-                name="message"
-                autoComplete="off"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault(); // Prevent new line
-                    handleSubmit(e, {
-                      options: {
-                        body: {
-                          selectedModel,
-                          selectedVectorStorage,
-                          files,
-                          functions,
-                        },
-                      },
-                    });
-                  }
-                }}
-              />
-            </form>
-            {/* 36. Function and attachment buttons */}
-            <div className="flex justify-end absolute right-0 top-0 bottom-0">
-              {selectedModel === "gpt-3.5" ? (
-                <label>
-                  <div onClick={() => setShowSlideUp(!showSlideUp)}>
-                    <button className="w-full flex items-center bg-uivory-100 py-2 px-2 rounded-full cursor-pointer shadow transition-all ease-in-out active:scale-[0.98] text-ellipsis whitespace-nowrap overflow-x-hidden text-sm">
-                      <div
-                        className={`sc-imALrc jyzrrZ grid place-items-center w-5 h-5 ${
-                          functions.some((func) => func.active)
-                            ? "text-green-500 animate-pulse"
-                            : "text-black"
-                        }`}
-                      >
-                        <Function size={18} />
-                      </div>
-                    </button>
-                  </div>
-                </label>
-              ) : null}
-              {/* 37. Attachment button */}
-              <label className="flex items-center bg-uivory-100 py-1 px-2 rounded-full cursor-pointer shadow transition-all ease-in-out active:scale-[0.98] text-ellipsis whitespace-nowrap overflow-x-hidden text-sm text-center mx-1 w-9 h-9">
-                <div>
-                  {/* 38. Input for attaching files */}
-                  <input
-                    type="file"
-                    className="opacity-0 absolute inset-0 rounded-xl -z-10 overflow-hidden"
-                    accept=".txt"
-                    onChange={handleFileChange}
-                    multiple
-                  />
-                </div>
-                <Paperclip size={18} />
-              </label>
-              {/* 39. Start new chat button */}
-              <div>
-                <button className="w-full flex items-center bg-purple-800 text-white py-2 px-2 rounded-full cursor-pointer shadow transition-all ease-in-out active:scale-[0.98] text-ellipsis whitespace-nowrap overflow-x-hidden text-sm">
-                  {showWelcomeBack ? "Start a new Chat" : ""}
-                  <div className="grid place-items-center w-5 h-5">
-                    <ArrowFatRight size={18} />
-                  </div>
-                </button>
-              </div>
-            </div>
-          </fieldset>
-          <div className="bg-white disabled:bg-white/50">
-            <div className="flex flex-wrap gap-4 ">
-              {/* 40. Display vector selector if files present */}
-              {files.length > 0 ? (
-                <VectorSelector
-                  onSelectVectorStorage={handleSelectedVectorStorage}
-                />
-              ) : (
-                ""
-              )}
-              {/* 41. Display attached files */}
-              {files.map((file, index) => (
-                <div
-                  key={index}
-                  className="mt-4 w-40 relative cursor-pointer rounded-md flex shadow text-xs bg-white shadow"
-                >
-                  <button className="absolute inset-0 cursor-pointer hover:bg-black/5 w-40"></button>
-                  {/* 42. Display file type badge */}
-                  <div className="flex-shrink-0 w-12 h-12 bg-purple-800 rounded-tl-md rounded-bl-md grid place-items-center text-white font-medium uppercase truncate">
-                    {file.title.split(".")[1].toUpperCase()}
-                  </div>
-                  <div className="py-2 px-3 min-w-0">
-                    <p className="truncate" title={file.name}>
-                      {/* 43. Display file title */}
-                      {file.title}
-                    </p>
-                    <div className="text-gray-500">
-                      {/* 44. Display file size */}
-                      {files.length > 0 &&
-                        `${(files[0]?.size / 1024)?.toFixed(2)} KB`}
-                    </div>
-                    {/* 45. Remove attached file button */}
-                    <div
-                      className="absolute top-0 right-0 bg-white shadow rounded-full cursor-pointer hover:bg-stone-100 translate-x-2 -translate-y-2 z-10"
-                      onClick={() => removeFile(index)}
-                    >
-                      <XCircle size={20} />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+    <main className="orbit-app">
+      {sidebarOpen && <button className="mobile-scrim" aria-label="Cerrar menú" onClick={() => setSidebarOpen(false)} />}
+      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}>
+        <div className="sidebar-top">
+          <a className="brand" href="/" aria-label="Orbit AI inicio">
+            <img src="/orbit-mark.svg" alt="" />
+            <span>orbit<span className="brand-ai"> AI</span></span>
+          </a>
+          <button className="icon-button sidebar-collapse" aria-label="Cerrar panel" onClick={() => setSidebarOpen(false)}><SidebarSimple size={20} /></button>
+        </div>
+        <button className="new-chat-button" onClick={startNewChat}><Plus size={18} weight="bold" /> Nueva conversación</button>
+        <button className="side-link"><MagnifyingGlass size={18} /> Buscar conversaciones</button>
+        <div className="side-section-label">ESPACIO DE TRABAJO</div>
+        <button className="side-link"><ChatCircleDots size={18} /> Conversaciones</button>
+        <button className="side-link"><ClockCounterClockwise size={18} /> Recientes</button>
+        <div className="side-section-label side-section-lower">TUS ESPACIOS</div>
+        <div className="empty-space">Tus conversaciones aparecerán aquí.</div>
+        <div className="sidebar-bottom">
+          <button className="side-link"><GearSix size={18} /> Configuración</button>
+          <div className="profile-row">
+            <div className="profile-avatar">O</div>
+            <div className="profile-copy"><strong>Orbit AI</strong><span>Espacio personal</span></div>
+            <CaretDown size={16} />
           </div>
         </div>
-        <div
-          className="flex justify-end text-xs text-stone-400 delay-100 duration-500 transition-opacity mx-4"
-          style={{ visibility: isInputFocused ? "visible" : "hidden" }}
-        >
-          {/* 46. Keyboard shortcuts info */}
-          <strong>⏎</strong> to send, <strong>shift + ⏎</strong> to add a new
-          line, <strong>⌘K</strong> to create a new chat
+      </aside>
+
+      <section className="main-panel">
+        <header className="topbar">
+          <div className="topbar-left">
+            {!sidebarOpen && <button className="icon-button" aria-label="Abrir menú" onClick={() => setSidebarOpen(true)}><SidebarSimple size={20} /></button>}
+            <span className="topbar-title">Orbit AI</span>
+            <span className="preview-label">VISTA PREVIA</span>
+          </div>
+          <div className="topbar-right">
+            <button className="model-button" onClick={() => setModelMenuOpen(v => !v)}>
+              <span className="model-dot" /> Orbit Preview <CaretDown size={15} />
+            </button>
+            {modelMenuOpen && <div className="model-menu">
+              <div className="model-menu-title">Modelo de conversación</div>
+              <button className="model-choice selected" onClick={() => { setSelectedModel("orbit-preview"); setModelMenuOpen(false); }}>
+                <span className="model-dot" /><span><strong>Orbit Preview</strong><small>Interfaz en modo demostración</small></span>
+              </button>
+              <p>La conexión con el modelo neuronal se configura en el servidor.</p>
+            </div>}
+            <button className="icon-button user-button" aria-label="Cuenta"><UserCircle size={21} /></button>
+          </div>
+        </header>
+
+        <div className="chat-scroll" id="chat-scroll">
+          {messages.length === 0 ? (
+            <div className="welcome">
+              <div className="welcome-mark"><img src="/orbit-mark.svg" alt="" /></div>
+              <div className="welcome-eyebrow">TU ESPACIO DE INTELIGENCIA</div>
+              <h1>¿En qué puedo<br className="mobile-break" /> ayudarte hoy?</h1>
+              <p>Piensa, crea, aprende y explora nuevas posibilidades con Orbit.</p>
+              <div className="suggestion-grid">
+                {suggestions.map(({ icon: Icon, title, prompt }) => (
+                  <button className="suggestion-card" key={title} onClick={() => sendSuggestion(prompt)}>
+                    <Icon size={21} weight="regular" />
+                    <span>{title}</span>
+                    <small>Comienza con una idea</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="conversation">
+              {messages.map(message => (
+                <article className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}`} key={message.id}>
+                  {message.role !== "user" && <div className="assistant-mark"><img src="/orbit-mark.svg" alt="Orbit" /></div>}
+                  <div className="message-content">
+                    <div className="message-author">{message.role === "user" ? "Tú" : "Orbit"}</div>
+                    <div className="message-text">{message.content}</div>
+                  </div>
+                </article>
+              ))}
+              {isLoading && <div className="thinking"><span /><span /><span /> Orbit está preparando una respuesta…</div>}
+            </div>
+          )}
         </div>
-      </div>
-    </>
+
+        <div className="composer-area">
+          <form className="composer" onSubmit={onSubmit}>
+            {showTools && <div className="tools-popover">
+              <div className="tools-heading">Herramientas</div>
+              {functions.map(item => <label className="tool-option" key={item.name}>
+                <input type="checkbox" checked={item.active} onChange={() => toggleFunction(item.name)} />
+                <span>{item.label}</span>
+              </label>)}
+            </div>}
+            {files.length > 0 && <div className="attached-files">{files.map((file, i) => <div className="file-chip" key={i}><Paperclip size={14} />{file.title}<button type="button" onClick={() => setFiles(current => current.filter((_, n) => n !== i))}><X size={14} /></button></div>)}</div>}
+            <textarea ref={inputRef} value={input} onChange={handleInputChange} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement)?.requestSubmit(); } }} placeholder="Escribe tu mensaje a Orbit..." rows={1} />
+            <div className="composer-toolbar">
+              <div className="composer-actions">
+                <button type="button" className="composer-icon" aria-label="Adjuntar archivo" onClick={() => fileRef.current?.click()}><Paperclip size={19} /></button>
+                <input ref={fileRef} type="file" accept=".txt,.md,.csv" multiple hidden onChange={addFile} />
+                <button type="button" className={`composer-tool ${showTools ? "active" : ""}`} onClick={() => setShowTools(v => !v)}><SlidersHorizontal size={16} /> Herramientas</button>
+              </div>
+              <div className="composer-submit-area">
+                <span className="enter-hint">Intro para enviar</span>
+                <button className="send-button" type="submit" disabled={!input.trim() || isLoading} aria-label="Enviar mensaje"><ArrowUp size={19} weight="bold" /></button>
+              </div>
+            </div>
+          </form>
+          <div className="composer-disclaimer">Orbit puede cometer errores. Verifica la información importante.</div>
+        </div>
+      </section>
+    </main>
   );
 }
