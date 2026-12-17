@@ -29,6 +29,26 @@ export default function Home() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const { messages, input, handleInputChange, handleSubmit, isLoading, setMessages, setInput } = useChat();
 
+  // En móvil, el panel lateral empieza cerrado y el viewport sigue al teclado.
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 760px)");
+    if (mobile.matches) setSidebarOpen(false);
+    const syncViewport = () => {
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      document.documentElement.style.setProperty("--orbit-viewport-height", `${Math.round(height)}px`);
+    };
+    syncViewport();
+    window.visualViewport?.addEventListener("resize", syncViewport);
+    window.visualViewport?.addEventListener("scroll", syncViewport);
+    window.addEventListener("resize", syncViewport);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", syncViewport);
+      window.visualViewport?.removeEventListener("scroll", syncViewport);
+      window.removeEventListener("resize", syncViewport);
+      document.documentElement.style.removeProperty("--orbit-viewport-height");
+    };
+  }, []);
+
   useEffect(() => {
     if (inputRef.current) {
       inputRef.current.style.height = "auto";
@@ -84,7 +104,7 @@ export default function Home() {
             <img src="/orbit-mark.svg" alt="" />
             <span>orbit<span className="brand-ai"> AI</span></span>
           </a>
-          <button className="icon-button sidebar-collapse" aria-label="Cerrar panel" onClick={() => setSidebarOpen(false)}><SidebarSimple size={20} /></button>
+          <button className="icon-button sidebar-collapse" aria-label="Cerrar panel" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(false)}><SidebarSimple size={20} /></button>
         </div>
         <button className="new-chat-button" onClick={startNewChat}><Plus size={18} weight="bold" /> Nueva conversación</button>
         <button className="side-link"><MagnifyingGlass size={18} /> Buscar conversaciones</button>
@@ -106,7 +126,7 @@ export default function Home() {
       <section className="main-panel">
         <header className="topbar">
           <div className="topbar-left">
-            {!sidebarOpen && <button className="icon-button" aria-label="Abrir menú" onClick={() => setSidebarOpen(true)}><SidebarSimple size={20} /></button>}
+            {!sidebarOpen && <button className="icon-button" aria-label="Abrir menú" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)}><SidebarSimple size={20} /></button>}
             <span className="topbar-title">Orbit AI</span>
             <span className="preview-label">VISTA PREVIA</span>
           </div>
@@ -168,7 +188,7 @@ export default function Home() {
               </label>)}
             </div>}
             {files.length > 0 && <div className="attached-files">{files.map((file, i) => <div className="file-chip" key={i}><Paperclip size={14} />{file.title}<button type="button" onClick={() => setFiles(current => current.filter((_, n) => n !== i))}><X size={14} /></button></div>)}</div>}
-            <textarea ref={inputRef} value={input} onChange={handleInputChange} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement)?.requestSubmit(); } }} placeholder="Escribe tu mensaje a Orbit..." rows={1} />
+            <textarea ref={inputRef} value={input} onChange={handleInputChange} onFocus={() => window.requestAnimationFrame(() => inputRef.current?.scrollIntoView({ block: "nearest" }))} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement)?.requestSubmit(); } }} placeholder="Escribe tu mensaje a Orbit..." rows={1} />
             <div className="composer-toolbar">
               <div className="composer-actions">
                 <button type="button" className="composer-icon" aria-label="Adjuntar archivo" onClick={() => fileRef.current?.click()}><Paperclip size={19} /></button>
