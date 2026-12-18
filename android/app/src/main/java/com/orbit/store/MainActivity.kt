@@ -85,7 +85,7 @@ class MainActivity : Activity() {
     }
 
     private fun field(hintText: String) = EditText(this).apply {
-        hint = hintText; textSize = 14f; singleLine = true; setPadding(16,12,16,12)
+        hint = hintText; textSize = 14f; setSingleLine(true); setPadding(16,12,16,12)
     }
     private fun matchWidth() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin=14 }
 
