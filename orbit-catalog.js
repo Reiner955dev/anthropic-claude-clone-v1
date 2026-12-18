@@ -9,7 +9,7 @@
     let apps=[];
     try{
       const response=await fetch(apiBase()+"/apps",{credentials:"include"});
-      if(!response.ok)return;
+      if(!response.ok){loading=false;return;}
       const data=await response.json();
       apps=Array.isArray(data.apps)?data.apps:[];
     }catch(_){loading=false;return;}
