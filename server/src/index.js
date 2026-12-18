@@ -70,7 +70,6 @@ function requireAdmin(req, res, next) {
   if (!req.session.user || !["admin", "publisher"].includes(req.session.user.role)) return res.status(403).json({ error: "Publisher permission required" });
   next();
 }
-function validPackageName(value) { return /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(value); }
 function cleanUser(row) { return { id: row.id, email: row.email, displayName: row.display_name, role: row.role }; }
 
 app.get("/api/health", async (req, res) => {
