@@ -13,6 +13,7 @@ const multer = require("multer");
 const { rateLimit } = require("express-rate-limit");
 const { z } = require("zod");
 const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
+const { validPackageName, safeEqual } = require("./security");
 
 const required = ["DATABASE_URL", "SESSION_SECRET"];
 for (const key of required) if (!process.env[key]) throw new Error("Missing required environment variable: " + key);
@@ -54,7 +55,7 @@ const upload = multer({
 function csrf(req, res, next) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
   const sent = req.get("x-csrf-token");
-  if (!req.session.csrfToken || !sent || !crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(req.session.csrfToken))) {
+  if (!req.session.csrfToken || !sent || !safeEqual(sent, req.session.csrfToken)) {
     return res.status(403).json({ error: "CSRF validation failed" });
   }
   next();
@@ -84,8 +85,10 @@ app.post("/api/auth/register", authLimiter, csrf, async (req, res, next) => {
     const email = input.email.toLowerCase();
     const hash = await bcrypt.hash(input.password, 12);
     const result = await pool.query("INSERT INTO users(email,display_name,password_hash) VALUES($1,$2,$3) RETURNING id,email,display_name,role", [email, input.displayName, hash]);
+    await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
+    req.session.csrfToken = crypto.randomBytes(32).toString("hex");
     req.session.user = cleanUser(result.rows[0]);
-    res.status(201).json({ user: req.session.user });
+    res.status(201).json({ user: req.session.user, csrfToken: req.session.csrfToken });
   } catch (err) { if (err.code === "23505") return res.status(409).json({ error: "An account with this email already exists" }); next(err); }
 });
 app.post("/api/auth/login", authLimiter, csrf, async (req, res, next) => {
@@ -153,7 +156,8 @@ app.post("/api/admin/apps/upload", requireUser, requireAdmin, csrf, async (req, 
 
 app.get("/api/admin/uploads", requireUser, requireAdmin, async (req, res, next) => {
   try {
-    const result = await pool.query("SELECT v.id,v.version_name,v.version_code,v.file_name,v.file_size,v.sha256,v.scan_status,v.review_status,v.scan_report,v.created_at,a.title,a.package_name FROM app_versions v JOIN apps a ON a.id=v.app_id ORDER BY v.created_at DESC LIMIT 100");
+    const query = req.session.user.role === "admin" ? "SELECT v.id,v.version_name,v.version_code,v.file_name,v.file_size,v.sha256,v.scan_status,v.review_status,v.scan_report,v.created_at,a.title,a.package_name FROM app_versions v JOIN apps a ON a.id=v.app_id ORDER BY v.created_at DESC LIMIT 100" : "SELECT v.id,v.version_name,v.version_code,v.file_name,v.file_size,v.sha256,v.scan_status,v.review_status,v.scan_report,v.created_at,a.title,a.package_name FROM app_versions v JOIN apps a ON a.id=v.app_id WHERE a.owner_id=$1 ORDER BY v.created_at DESC LIMIT 100";
+    const result = await pool.query(query, req.session.user.role === "admin" ? [] : [req.session.user.id]);
     res.json({ uploads: result.rows });
   } catch (err) { next(err); }
 });
@@ -163,6 +167,7 @@ app.patch("/api/admin/uploads/:id/review", requireUser, requireAdmin, csrf, asyn
     const result = await pool.query("UPDATE app_versions SET review_status=$1,reviewed_at=now(),reviewed_by=$2,scan_report=scan_report || $3::jsonb WHERE id=$4 AND scan_status='clean' AND review_status='pending_review' RETURNING id,review_status", [input.decision, req.session.user.id, JSON.stringify({ reviewerNote: input.note }), req.params.id]);
     if (!result.rowCount) return res.status(409).json({ error: "Only clean scans awaiting review can be approved or rejected" });
     await pool.query("INSERT INTO audit_log(actor_id,action,target_type,target_id,details) VALUES($1,$2,'app_version',$3,$4)", [req.session.user.id, "upload_" + input.decision, req.params.id, JSON.stringify({ note: input.note })]);
+    if (input.decision === "approved") await pool.query("UPDATE apps SET visibility=$1,updated_at=now() WHERE id=(SELECT app_id FROM app_versions WHERE id=$2)", ["published", req.params.id]);
     res.json({ version: result.rows[0] });
   } catch (err) { next(err); }
 });
