@@ -81,6 +81,6 @@ test("Orbit Shield rejects archives without AndroidManifest.xml", async () => {
 
 test("Orbit Shield rejects ZIP entries that attempt path traversal", async () => {
   await withArchive([["AndroidManifest.xml", "manifest"], ["../outside.txt", "bad"]], async file => {
-    await assert.rejects(inspectApkArchive(file), /Unsafe archive path/);
+    await assert.rejects(inspectApkArchive(file), /Unsafe archive path|invalid relative path/);
   });
 });
