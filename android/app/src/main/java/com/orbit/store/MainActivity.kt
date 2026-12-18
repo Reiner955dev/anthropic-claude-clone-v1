@@ -17,6 +17,9 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.HorizontalScrollView
+import android.text.Editable
+import android.text.TextWatcher
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -33,6 +36,9 @@ class MainActivity : Activity() {
     private lateinit var apiInput: EditText
     private lateinit var status: TextView
     private lateinit var catalog: LinearLayout
+    private lateinit var searchInput: EditText
+    private lateinit var categoryBar: LinearLayout
+    private var selectedCategory = "Todas"
     private lateinit var connectButton: Button
     private lateinit var installButton: Button
     private var activeDownloadId = -1L
@@ -206,6 +212,35 @@ class MainActivity : Activity() {
         }, params(dp(104), dp(42)))
         content.addView(titleRow)
 
+        searchInput = EditText(this).apply {
+            hint = "Buscar aplicaciones..."
+            textSize = 14f
+            setSingleLine(true)
+            setTextColor(0xFF20243A.toInt())
+            setHintTextColor(0xFF9296A6.toInt())
+            setPadding(dp(15), dp(10), dp(15), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFFFFFFFF.toInt())
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), 0xFFE5E6EF.toInt())
+            }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderCatalog() }
+                override fun afterTextChanged(s: Editable?) {}
+            })
+        }
+        content.addView(searchInput, params().apply { bottomMargin = dp(10) })
+
+        val categoryScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        categoryBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        categoryScroll.addView(categoryBar)
+        content.addView(categoryScroll, params().apply { bottomMargin = dp(12) })
+
         catalog = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(2), 0, dp(12))
@@ -299,13 +334,53 @@ class MainActivity : Activity() {
         catalog.addView(empty, params().apply { topMargin = dp(4) })
     }
 
+    private fun renderCategories() {
+        categoryBar.removeAllViews()
+        val categories = listOf("Todas") + apps.map { it.optString("category", "Aplicación").ifBlank { "Aplicación" } }.distinct().sorted()
+        categories.forEach { category ->
+            val selected = selectedCategory == category
+            val chip = Button(this).apply {
+                text = category
+                textSize = 11f
+                isAllCaps = false
+                minHeight = dp(36)
+                minimumHeight = dp(36)
+                setPadding(dp(14), 0, dp(14), 0)
+                setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFF514A70.toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (selected) 0xFF5948B7.toInt() else 0xFFFFFFFF.toInt())
+                    cornerRadius = dp(20).toFloat()
+                    if (!selected) setStroke(dp(1), 0xFFE6E4EF.toInt())
+                }
+                setOnClickListener {
+                    selectedCategory = category
+                    renderCatalog()
+                }
+            }
+            categoryBar.addView(chip, params().apply { rightMargin = dp(7) })
+        }
+    }
+
     private fun renderCatalog() {
         catalog.removeAllViews()
+        renderCategories()
         if (apps.isEmpty()) {
             renderEmpty("No hay aplicaciones publicadas por ahora. Vuelve a revisar más tarde.")
             return
         }
-        apps.forEach { app ->
+        val query = searchInput.text.toString().trim()
+        val visibleApps = apps.filter { app ->
+            val category = app.optString("category", "Aplicación").ifBlank { "Aplicación" }
+            val matchesCategory = selectedCategory == "Todas" || category == selectedCategory
+            val searchable = listOf(app.optString("title"), app.optString("description"), category, app.optString("package_name"))
+                .joinToString(" ").lowercase(Locale.getDefault())
+            matchesCategory && (query.isBlank() || searchable.contains(query.lowercase(Locale.getDefault())))
+        }
+        if (visibleApps.isEmpty()) {
+            renderEmpty("No encontramos aplicaciones con esos filtros. Prueba otra búsqueda o categoría.")
+            return
+        }
+        visibleApps.forEach { app ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16), dp(16), dp(16), dp(14))
