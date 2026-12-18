@@ -1,0 +1,30 @@
+name: Orbit Store checks
+on:
+  push:
+    branches: [orbit-store]
+  pull_request:
+    branches: [orbit-store]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package.json
+      - name: Install API dependencies
+        working-directory: server
+        run: npm install
+      - name: Check backend syntax
+        working-directory: server
+        run: npm run check
+      - name: Run security unit tests
+        working-directory: server
+        run: npm test
+      - name: Check frontend JavaScript
+        run: node --check app.js && node --check orbitgo.js && node --check orbit-admin.js
