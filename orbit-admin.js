@@ -10,7 +10,7 @@
       if(!response.ok)throw new Error(data.error||"No se pudieron cargar los envíos.");
       if(!data.uploads.length){target.innerHTML='<div class="empty-state"><b>No hay APK enviados</b>Los archivos nuevos aparecerán aquí después de pasar a cuarentena.</div>';return;}
       target.innerHTML=data.uploads.map(item=>{
-        const canReview=item.scan_status==="clean"&&item.review_status==="pending_review";
+        const canReview=data.canReview&&item.scan_status==="clean"&&item.review_status==="pending_review";
         return '<article class="upload-row"><div><b>'+escapeHtml(item.title)+'</b><small>'+escapeHtml(item.package_name)+' · '+escapeHtml(item.version_name)+'</small><small>Escaneo: '+escapeHtml(item.scan_status)+' · Revisión: '+escapeHtml(item.review_status)+'</small><small>SHA-256: '+escapeHtml(item.sha256||"Pendiente")+'</small></div>'+(canReview?'<div class="review-actions"><button data-review="approved" data-id="'+escapeHtml(item.id)+'">Aprobar</button><button data-review="rejected" data-id="'+escapeHtml(item.id)+'">Rechazar</button></div>':'')+'</article>';
       }).join("");
     } catch(error) { target.innerHTML='<div class="empty-state"><b>Panel de revisión no disponible</b>'+escapeHtml(error.message)+' Inicia sesión con rol publisher/admin.</div>'; }
