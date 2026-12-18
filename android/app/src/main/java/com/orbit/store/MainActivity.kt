@@ -44,10 +44,64 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restoreDownloadState()
         buildScreen()
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(downloadReceiver, filter)
+        resumeOrVerifySavedDownload()
+    }
+
+    private fun downloadPreferences() = getSharedPreferences("orbit_download_state", Context.MODE_PRIVATE)
+
+    private fun restoreDownloadState() {
+        val prefs = downloadPreferences()
+        activeDownloadId = prefs.getLong("download_id", -1L)
+        expectedSha256 = prefs.getString("expected_sha256", null)
+        downloadedApk = prefs.getString("file_path", null)?.let { File(it) }
+    }
+
+    private fun persistDownloadState() {
+        downloadPreferences().edit()
+            .putLong("download_id", activeDownloadId)
+            .putString("expected_sha256", expectedSha256)
+            .putString("file_path", downloadedApk?.absolutePath)
+            .apply()
+    }
+
+    private fun clearDownloadState(deleteFile: Boolean) {
+        if (deleteFile) downloadedApk?.delete()
+        downloadPreferences().edit().clear().apply()
+        activeDownloadId = -1L
+        expectedSha256 = null
+        downloadedApk = null
+    }
+
+    private fun resumeOrVerifySavedDownload() {
+        val id = activeDownloadId
+        if (id <= 0L) {
+            status.text = "Estado: esperando una versión."
+            return
+        }
+        val cursor = (getSystemService(DOWNLOAD_SERVICE) as DownloadManager)
+            .query(DownloadManager.Query().setFilterById(id))
+        cursor.use {
+            if (!it.moveToFirst()) {
+                clearDownloadState(deleteFile = true)
+                status.text = "La descarga anterior ya no está disponible. Inicia una nueva."
+                return
+            }
+            when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                DownloadManager.STATUS_SUCCESSFUL -> verifyCompletedDownload(id)
+                DownloadManager.STATUS_PENDING,
+                DownloadManager.STATUS_RUNNING,
+                DownloadManager.STATUS_PAUSED -> status.text = "Descarga en curso. Se verificará automáticamente al terminar."
+                else -> {
+                    clearDownloadState(deleteFile = true)
+                    status.text = "La descarga anterior falló. Puedes intentarlo de nuevo."
+                }
+            }
+        }
     }
 
     private fun buildScreen() {
@@ -136,6 +190,7 @@ class MainActivity : Activity() {
             .setAllowedOverRoaming(false)
             .setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,fileName)
         activeDownloadId=(getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        persistDownloadState()
         status.text="Descarga iniciada. Se comprobará SHA-256 antes de permitir la instalación."
     }
 
@@ -145,16 +200,18 @@ class MainActivity : Activity() {
             if(!it.moveToFirst()) { status.text="No se pudo consultar la descarga."; return }
             val result=it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
             if(result!=DownloadManager.STATUS_SUCCESSFUL) {
+                clearDownloadState(deleteFile = true)
                 status.text="La descarga no terminó correctamente. No se abrirá el instalador."
-                downloadedApk?.delete(); return
+                return
             }
         }
         val file=downloadedApk
-        if(file==null||!file.isFile) { status.text="No se encontró el archivo descargado."; return }
+        if(file==null||!file.isFile) { clearDownloadState(deleteFile = true); status.text="No se encontró el archivo descargado."; return }
         val actual=sha256(file)
         val expected=expectedSha256
         if(expected==null||!actual.equals(expected,true)) {
-            file.delete(); status.text="La huella no coincide. Archivo descartado; no se instalará."
+            clearDownloadState(deleteFile = true)
+            status.text="La huella no coincide. Archivo descartado; no se instalará."
             installButton.isEnabled=false; return
         }
         status.text="Integridad comprobada. Pulsa para abrir el instalador oficial de Android."
