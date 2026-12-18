@@ -1,8 +1,6 @@
 name: Deploy Orbit Store preview
 
 on:
-  push:
-    branches: [orbit-store]
   workflow_dispatch:
 
 permissions:
