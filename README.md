@@ -4,6 +4,8 @@ Tienda Android en desarrollo: catálogo, fichas de aplicaciones, panel de public
 
 ## Estado actual
 
+El roadmap de seis fases está en `docs/ROADMAP-PHASES.md`. La rama `orbit-store` contiene la interfaz, el primer backend, el worker de cuarentena y un cliente Android inicial.
+
 Esta rama contiene la primera base de interfaz web responsive y PWA:
 - Navegación por Inicio, Aplicaciones, Juegos, Actualizaciones y Biblioteca.
 - Búsqueda y fichas con datos explícitamente marcados como demostración.
@@ -14,6 +16,10 @@ Esta rama contiene la primera base de interfaz web responsive y PWA:
 ## Importante
 
 El catálogo actual contiene datos de muestra. No ofrece APK reales, registro de usuarios, carga de archivos al servidor, análisis antivirus ni instalaciones. Esas funciones requieren los servicios backend descritos en `docs/`. No se deben presentar como implementadas hasta probarlas.
+
+## Desarrollo local
+
+Consulta `docs/LOCAL-DEVELOPMENT.md` para levantar PostgreSQL, MinIO y ClamAV mediante Docker Compose. La API no está desplegada y requiere secretos y almacenamiento configurados antes de aceptar APK reales.
 
 ## Desarrollo local
 
