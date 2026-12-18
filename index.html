@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d18"><meta name="description" content="Orbit Store: descubre aplicaciones y juegos Android con información transparente y controles de seguridad.">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
+  <title>Orbit Store — Tu universo Android</title>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="Orbit Store inicio"><span class="brand-mark">O</span><span>orbit<span class="brand-light">store</span></span></a>
+      <div class="side-label">EXPLORAR</div>
+      <nav class="side-nav">
+        <button class="nav-item active" data-view="home"><span>⌂</span> Inicio</button>
+        <button class="nav-item" data-view="apps"><span>▦</span> Aplicaciones</button>
+        <button class="nav-item" data-view="games"><span>♧</span> Juegos</button>
+        <button class="nav-item" data-view="updates"><span>↻</span> Actualizaciones</button>
+        <button class="nav-item" data-view="library"><span>▤</span> Mi biblioteca</button>
+      </nav>
+      <div class="side-label side-spacer">CREADORES</div>
+      <nav class="side-nav">
+        <button class="nav-item" data-view="publish"><span>＋</span> Publicar aplicación</button>
+        <button class="nav-item" data-view="security"><span>⬡</span> Orbit Shield</button>
+      </nav>
+      <div class="sidebar-bottom"><div class="shield-mini"> <span>✦</span><div><b>Orbit Shield</b><small>Seguridad en cada descarga</small></div></div><p>Orbit Store · Vista previa</p></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="menuBtn" aria-label="Abrir menú">☰</button>
+        <div class="breadcrumb">Explorar <span>/</span> <b id="crumb">Inicio</b></div>
+        <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Buscar aplicaciones y juegos..." autocomplete="off"><kbd>⌘ K</kbd></label>
+        <button class="icon-btn" id="themeBtn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
+        <button class="account-btn" id="accountBtn"><span class="avatar">OG</span><span>OrbitGo</span></button>
+      </header>
+      <section class="page" id="page">
+        <section class="hero">
+          <div class="hero-copy"><div class="eyebrow"><i></i> TU UNIVERSO ANDROID</div><h1>Descubre algo<br><em>extraordinario.</em></h1><p>Aplicaciones y juegos seleccionados para llevar tu Android más lejos. Explora con información clara y seguridad en mente.</p><div class="hero-actions"><button class="primary-btn" data-go="apps">Explorar aplicaciones <span>→</span></button><button class="text-btn" data-go="security">Conoce Orbit Shield ↗</button></div><div class="hero-stats"><div><b>01</b><small>Un solo universo</small></div><div><b>100%</b><small>Transparencia</small></div><div><b>∞</b><small>Posibilidades</small></div></div></div>
+          <div class="orbit-art" aria-hidden="true"><div class="planet planet-one"></div><div class="orbit-ring ring-one"></div><div class="orbit-ring ring-two"></div><div class="planet planet-two"></div><div class="planet planet-three"></div><div class="orbit-core">O<span>+</span></div><div class="spark s1">✦</div><div class="spark s2">✧</div></div>
+          <div class="hero-glow"></div>
+        </section>
+        <section class="trust-strip"><div><span class="trust-icon">⬡</span><b>Seguridad primero</b><small>Verificación antes de publicar</small></div><div><span class="trust-icon">◈</span><b>Información clara</b><small>Permisos y versiones visibles</small></div><div><span class="trust-icon">↻</span><b>Actualizaciones</b><small>Control de nuevas versiones</small></div></section>
+        <section class="section-block"><div class="section-heading"><div><div class="eyebrow">SELECCIÓN ORBIT</div><h2>Destacadas <span>para ti</span></h2></div><button class="see-all" data-go="apps">Ver catálogo completo →</button></div><div class="app-grid" id="featuredGrid"></div></section>
+        <section class="section-block categories-block"><div class="section-heading"><div><div class="eyebrow">ENCUENTRA TU PRÓXIMA APP</div><h2>Explora por <span>categoría</span></h2></div></div><div class="category-grid"><button class="category-card" data-category="Productividad"><span>◫</span><b>Productividad</b><small>Organiza tu día</small></button><button class="category-card" data-category="Creatividad"><span>✳</span><b>Creatividad</b><small>Crea sin límites</small></button><button class="category-card" data-category="Herramientas"><span>⌘</span><b>Herramientas</b><small>Haz más con Android</small></button><button class="category-card" data-category="Juegos"><span>♧</span><b>Juegos</b><small>Tu próxima aventura</small></button></div></section>
+        <footer><a class="brand footer-brand" href="#"><span class="brand-mark">O</span><span>orbit<span class="brand-light">store</span></span></a><span>Un universo de aplicaciones, con transparencia.</span><span>© 2026 Orbit Store</span></footer>
+      </section>
+    </main>
+  </div>
+  <dialog id="detailDialog" class="dialog"><button class="dialog-close" data-close aria-label="Cerrar">×</button><div id="detailContent"></div></dialog>
+  <dialog id="accountDialog" class="dialog account-dialog"><button class="dialog-close" data-close aria-label="Cerrar">×</button><div class="dialog-icon">OG</div><div class="eyebrow">TU CUENTA ORBIT</div><h2>OrbitGo</h2><p>Tu biblioteca y preferencias, sincronizadas en todos tus dispositivos.</p><div class="notice"><b>Próximamente: cuentas seguras</b><span>El registro real requiere conectar el servicio de autenticación y la base de datos. Esta vista previa no solicita ni almacena contraseñas.</span></div><button class="primary-btn full" data-close>Cerrar</button></dialog>
+  <script src="app.js"></script>
+</body></html>
