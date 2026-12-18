@@ -1,6 +1,7 @@
 require("dotenv").config();
 const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
+const { createReadStream } = require("node:fs");
 const path = require("node:path");
 const express = require("express");
 const helmet = require("helmet");
@@ -12,7 +13,8 @@ const bcrypt = require("bcryptjs");
 const multer = require("multer");
 const { rateLimit } = require("express-rate-limit");
 const { z } = require("zod");
-const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
+const { S3Client, PutObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { validPackageName, safeEqual } = require("./security");
 
 const required = ["DATABASE_URL", "SESSION_SECRET"];
@@ -82,6 +84,7 @@ app.get("/api/auth/csrf", (req, res) => {
 app.post("/api/auth/register", authLimiter, csrf, async (req, res, next) => {
   try {
     const input = z.object({ email: z.string().email().max(254), displayName: z.string().trim().min(2).max(60), password: z.string().min(10).max(72) }).parse(req.body);
+    if (Buffer.byteLength(input.password, "utf8") > 72) return res.status(400).json({ error: "Password is too long when encoded" });
     const email = input.email.toLowerCase();
     const hash = await bcrypt.hash(input.password, 12);
     const result = await pool.query("INSERT INTO users(email,display_name,password_hash) VALUES($1,$2,$3) RETURNING id,email,display_name,role", [email, input.displayName, hash]);
@@ -94,6 +97,7 @@ app.post("/api/auth/register", authLimiter, csrf, async (req, res, next) => {
 app.post("/api/auth/login", authLimiter, csrf, async (req, res, next) => {
   try {
     const input = z.object({ email: z.string().email().max(254), password: z.string().min(1).max(72) }).parse(req.body);
+    if (Buffer.byteLength(input.password, "utf8") > 72) return res.status(401).json({ error: "Invalid email or password" });
     const result = await pool.query("SELECT id,email,display_name,password_hash,role FROM users WHERE email=$1", [input.email.toLowerCase()]);
     const user = result.rows[0];
     if (!user || !(await bcrypt.compare(input.password, user.password_hash))) return res.status(401).json({ error: "Invalid email or password" });
@@ -106,10 +110,20 @@ app.post("/api/auth/login", authLimiter, csrf, async (req, res, next) => {
 app.get("/api/auth/me", (req, res) => res.json({ user: req.session.user || null }));
 app.post("/api/auth/logout", csrf, (req, res, next) => req.session.destroy(err => { if (err) return next(err); res.clearCookie("orbit.sid", { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production" }); res.status(204).end(); }));
 
+app.get("/api/apps/:versionId/download", async (req, res, next) => {
+  try {
+    if (!s3Ready) return res.status(503).json({ error: "Download storage is not configured" });
+    const result = await pool.query("SELECT v.object_key,v.file_name,v.sha256,v.version_name FROM app_versions v JOIN apps a ON a.id=v.app_id WHERE v.id=$1 AND a.visibility='published' AND v.review_status='approved'", [req.params.versionId]);
+    if (!result.rowCount) return res.status(404).json({ error: "Approved version not found" });
+    const item = result.rows[0];
+    const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: item.object_key, ResponseContentType: "application/vnd.android.package-archive" }), { expiresIn: 120 });
+    res.json({ url, sha256: item.sha256, fileName: item.file_name, version: item.version_name, expiresInSeconds: 120 });
+  } catch (err) { next(err); }
+});
 app.get("/api/apps", async (req, res, next) => {
   try {
     const result = await pool.query(
-      "SELECT a.id,a.title,a.package_name,a.description,a.category,v.version_name,v.version_code,v.file_size,v.sha256 FROM apps a JOIN app_versions v ON v.app_id=a.id WHERE a.visibility='published' AND v.review_status='approved' ORDER BY a.updated_at DESC"
+      "SELECT a.id,a.title,a.package_name,a.description,a.category,v.id AS version_id,v.version_name,v.version_code,v.file_size,v.sha256 FROM apps a JOIN app_versions v ON v.app_id=a.id WHERE a.visibility='published' AND v.review_status='approved' ORDER BY a.updated_at DESC"
     );
     res.json({ apps: result.rows });
   } catch (err) { next(err); }
@@ -133,7 +147,7 @@ app.post("/api/admin/apps/upload", requireUser, requireAdmin, csrf, async (req, 
     }).parse(req.body);
     if (!validPackageName(input.packageName)) return res.status(400).json({ error: "Invalid Android package name" });
     const key = "quarantine/" + crypto.randomUUID() + ".apk";
-    await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: await fs.readFile(file.path), ContentType: "application/vnd.android.package-archive", Metadata: { uploader: req.session.user.id } }));
+    await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: createReadStream(file.path), ContentLength: file.size, ContentType: "application/vnd.android.package-archive", Metadata: { uploader: req.session.user.id } }));
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
