@@ -43,4 +43,18 @@ status="$(request_status "$TMP_DIR/anonymous.json" -c "$COOKIE_JAR" -b "$COOKIE_
 [[ "$status" == "200" ]] || { echo "Anonymous session lookup failed: HTTP $status"; exit 1; }
 node -e 'if(require(process.argv[1]).user!==null)process.exit(1)' "$TMP_DIR/anonymous.json"
 
+status="$(request_status "$TMP_DIR/login-csrf.json" -c "$COOKIE_JAR" -b "$COOKIE_JAR" "$BASE_URL/auth/csrf")"
+[[ "$status" == "200" ]] || { echo "Login CSRF bootstrap failed: HTTP $status"; exit 1; }
+csrf="$(node -e 'process.stdout.write(require(process.argv[1]).csrfToken)' "$TMP_DIR/login-csrf.json")"
+status="$(request_status "$TMP_DIR/login.json" -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
+  -H "Content-Type: application/json" -H "X-CSRF-Token: $csrf" \
+  -d "{\"email\":\"$email\",\"password\":\"$password\"}" \
+  -X POST "$BASE_URL/auth/login")"
+[[ "$status" == "200" ]] || { cat "$TMP_DIR/login.json"; echo "Login failed: HTTP $status"; exit 1; }
+node -e 'const u=require(process.argv[1]).user;if(!u||u.email!==process.argv[2])process.exit(1)' "$TMP_DIR/login.json" "$email"
+csrf="$(node -e 'process.stdout.write(require(process.argv[1]).csrfToken)' "$TMP_DIR/login.json")"
+status="$(request_status "$TMP_DIR/final-logout.json" -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
+  -H "X-CSRF-Token: $csrf" -X POST "$BASE_URL/auth/logout")"
+[[ "$status" == "204" ]] || { echo "Final logout failed: HTTP $status"; exit 1; }
+
 echo "Orbit Cloud API smoke tests passed."
