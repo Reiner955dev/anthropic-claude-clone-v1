@@ -24,6 +24,8 @@ jobs:
       - name: Run security unit tests
         working-directory: server
         run: npm test
+      - name: Validate local Docker Compose configuration
+        run: cp server/.env.example server/.env && docker compose config --quiet
       - name: Check frontend JavaScript
         run: node --check app.js && node --check orbitgo.js && node --check orbit-admin.js && node --check orbit-catalog.js
 
