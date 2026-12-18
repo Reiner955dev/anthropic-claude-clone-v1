@@ -13,7 +13,7 @@ const bcrypt = require("bcryptjs");
 const multer = require("multer");
 const { rateLimit } = require("express-rate-limit");
 const { z } = require("zod");
-const { S3Client, PutObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
+const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { validPackageName, safeEqual } = require("./security");
 
@@ -49,7 +49,7 @@ const upload = multer({
   fileFilter(req, file, cb) {
     const ext = path.extname(file.originalname || "").toLowerCase();
     const mimeOk = ["application/vnd.android.package-archive", "application/octet-stream"].includes(file.mimetype);
-    if (ext !== ".apk" || !mimeOk) return cb(new Error("Only APK files are accepted"));
+    if (ext !== ".apk" || !mimeOk) return cb(Object.assign(new Error("Only APK files are accepted"), { status: 400 }));
     cb(null, true);
   }
 });
@@ -126,7 +126,7 @@ app.get("/api/apps/:versionId/download", async (req, res, next) => {
 app.get("/api/apps", async (req, res, next) => {
   try {
     const result = await pool.query(
-      "SELECT a.id,a.title,a.package_name,a.description,a.category,v.id AS version_id,v.version_name,v.version_code,v.file_size,v.sha256 FROM apps a JOIN app_versions v ON v.app_id=a.id WHERE a.visibility='published' AND v.review_status='approved' ORDER BY a.updated_at DESC"
+      "SELECT DISTINCT ON (a.id) a.id,a.title,a.package_name,a.description,a.category,v.id AS version_id,v.version_name,v.version_code,v.file_size,v.sha256 FROM apps a JOIN app_versions v ON v.app_id=a.id WHERE a.visibility='published' AND v.review_status='approved' ORDER BY a.id,v.version_code DESC,v.created_at DESC"
     );
     res.json({ apps: result.rows });
   } catch (err) { next(err); }
@@ -134,6 +134,8 @@ app.get("/api/apps", async (req, res, next) => {
 
 app.post("/api/admin/apps/upload", requireUser, requireAdmin, csrf, async (req, res, next) => {
   let file;
+  let uploadedObjectKey = null;
+  let databaseCommitted = false;
   try {
     if (!s3Ready) return res.status(503).json({ error: "APK storage is not configured. Uploads remain disabled." });
     await fs.mkdir(uploadDir, { recursive: true });
@@ -151,6 +153,7 @@ app.post("/api/admin/apps/upload", requireUser, requireAdmin, csrf, async (req, 
     if (!validPackageName(input.packageName)) return res.status(400).json({ error: "Invalid Android package name" });
     const key = "quarantine/" + crypto.randomUUID() + ".apk";
     await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: createReadStream(file.path), ContentLength: file.size, ContentType: "application/vnd.android.package-archive", Metadata: { uploader: req.session.user.id } }));
+    uploadedObjectKey = key;
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -165,10 +168,16 @@ app.post("/api/admin/apps/upload", requireUser, requireAdmin, csrf, async (req, 
       );
       await client.query("INSERT INTO audit_log(actor_id,action,target_type,target_id) VALUES($1,'apk_uploaded','app_version',$2)", [req.session.user.id, version.rows[0].id]);
       await client.query("COMMIT");
+      databaseCommitted = true;
       res.status(202).json({ version: version.rows[0], message: "APK stored in quarantine; scanning has not yet approved it." });
     } catch (err) { await client.query("ROLLBACK"); throw err; } finally { client.release(); }
   } catch (err) { next(err); }
-  finally { if (file?.path) await fs.unlink(file.path).catch(() => {}); }
+  finally {
+    if (file?.path) await fs.unlink(file.path).catch(() => {});
+    if (uploadedObjectKey && !databaseCommitted) {
+      await s3.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: uploadedObjectKey })).catch(error => console.error("Could not remove orphaned quarantine object:", error.message));
+    }
+  }
 });
 
 app.get("/api/admin/uploads", requireUser, requireAdmin, async (req, res, next) => {
@@ -190,7 +199,7 @@ app.patch("/api/admin/uploads/:id/review", requireUser, requireAdminOnly, csrf, 
 });
 
 app.use((err, req, res, next) => {
-  const status = err.status || (err.name === "ZodError" ? 400 : err.code === "LIMIT_FILE_SIZE" ? 413 : 500);
+  const status = err.status || (err.name === "ZodError" ? 400 : err instanceof multer.MulterError ? (err.code === "LIMIT_FILE_SIZE" ? 413 : 400) : 500);
   if (status >= 500) console.error("Orbit API error:", err.message);
   res.status(status).json({ error: status >= 500 ? "Internal server error" : err.message });
 });
