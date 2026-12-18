@@ -69,10 +69,13 @@ async function scanWithClamAv(file){
 }
 async function processOne(row){
   const temp=path.join(os.tmpdir(),"orbit-"+crypto.randomUUID()+".apk");
+  let stage="download";
   try{
     const object=await s3.send(new GetObjectCommand({Bucket:process.env.S3_BUCKET,Key:row.object_key}));
     await streamToFile(object.Body,temp);
+    stage="archive";
     const archive=await inspectApkArchive(temp);
+    stage="antivirus";
     const hash=await sha256File(temp);
     const scan=await scanWithClamAv(temp);
     const scanStatus=scan.clean?"clean":"detected";
@@ -81,14 +84,22 @@ async function processOne(row){
     console.log("Scanned version",row.id,scanStatus);
   }catch(err){
     const message=String(err.message||"Scanner unavailable").slice(0,300);
-    const attempts=Number(row.scan_report?.attempts||0)+1;
-    const terminal=attempts>=5;
-    const retryAfter=new Date(Date.now()+Math.min(300,15*Math.pow(2,attempts-1))*1000).toISOString();
-    await pool.query(
-      "UPDATE app_versions SET scan_status=$1,review_status='quarantined',scan_report=scan_report || $2::jsonb WHERE id=$3",
-      [terminal?"unavailable":"queued",JSON.stringify({error:message,attempts,retryAfter,requiresManualReview:true}),row.id]
-    );
-    console.error("Scan unavailable for",row.id,"attempt",attempts,message);
+    if(stage==="archive"){
+      await pool.query(
+        "UPDATE app_versions SET scan_status='error',review_status='rejected',scan_report=scan_report || $1::jsonb WHERE id=$2",
+        [JSON.stringify({error:message,invalidArchive:true,completedAt:new Date().toISOString()}),row.id]
+      );
+      console.error("Rejected invalid APK archive",row.id,message);
+    }else{
+      const attempts=Number(row.scan_report?.attempts||0)+1;
+      const terminal=attempts>=5;
+      const retryAfter=new Date(Date.now()+Math.min(300,15*Math.pow(2,attempts-1))*1000).toISOString();
+      await pool.query(
+        "UPDATE app_versions SET scan_status=$1,review_status='quarantined',scan_report=scan_report || $2::jsonb WHERE id=$3",
+        [terminal?"unavailable":"queued",JSON.stringify({error:message,attempts,retryAfter,requiresManualReview:true}),row.id]
+      );
+      console.error("Scan unavailable for",row.id,"attempt",attempts,message);
+    }
   }finally{await fsp.unlink(temp).catch(()=>{});}
 }
 async function main(){
