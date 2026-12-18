@@ -1,90 +1,99 @@
 require("dotenv").config();
-const fs = require("node:fs");
-const fsp = require("node:fs/promises");
-const os = require("node:os");
-const path = require("node:path");
-const crypto = require("node:crypto");
-const net = require("node:net");
-const { Pool } = require("pg");
-const { S3Client, GetObjectCommand } = require("@aws-sdk/client-s3");
-
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
-const s3 = new S3Client({
-  region: process.env.S3_REGION,
-  endpoint: process.env.S3_ENDPOINT || undefined,
-  forcePathStyle: Boolean(process.env.S3_ENDPOINT),
-  credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY }
-});
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-async function streamToFile(stream, destination) {
-  await new Promise((resolve, reject) => {
-    const out = fs.createWriteStream(destination, { flags: "wx", mode: 0o600 });
-    stream.pipe(out);
-    stream.on("error", reject);
-    out.on("error", reject);
-    out.on("finish", resolve);
+const fs=require("node:fs");
+const fsp=require("node:fs/promises");
+const os=require("node:os");
+const path=require("node:path");
+const net=require("node:net");
+const crypto=require("node:crypto");
+const {Pool}=require("pg");
+const yauzl=require("yauzl");
+const {S3Client,GetObjectCommand}=require("@aws-sdk/client-s3");
+const {sha256File,hasZipHeader}=require("./security");
+const pool=new Pool({connectionString:process.env.DATABASE_URL,max:4});
+const s3=new S3Client({region:process.env.S3_REGION,endpoint:process.env.S3_ENDPOINT||undefined,forcePathStyle:Boolean(process.env.S3_ENDPOINT),credentials:{accessKeyId:process.env.S3_ACCESS_KEY_ID,secretAccessKey:process.env.S3_SECRET_ACCESS_KEY}});
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function streamToFile(stream,destination){
+  await new Promise((resolve,reject)=>{
+    const out=fs.createWriteStream(destination,{flags:"wx",mode:0o600});
+    stream.pipe(out);stream.on("error",reject);out.on("error",reject);out.on("finish",resolve);
   });
 }
-async function sha256File(file) {
-  const hash = crypto.createHash("sha256");
-  await new Promise((resolve, reject) => fs.createReadStream(file).on("data", chunk => hash.update(chunk)).on("end", resolve).on("error", reject));
-  return hash.digest("hex");
-}
-async function scanWithClamAv(file) {
-  const host = process.env.CLAMAV_HOST || "127.0.0.1";
-  const port = Number(process.env.CLAMAV_PORT || 3310);
-  return new Promise((resolve, reject) => {
-    const socket = net.createConnection({ host, port });
-    let response = "";
-    socket.setTimeout(120000);
-    socket.on("connect", () => {
-      socket.write("zINSTREAM\\0");
-      const input = fs.createReadStream(file);
-      input.on("data", chunk => {
-        const len = Buffer.alloc(4); len.writeUInt32BE(chunk.length);
-        socket.write(Buffer.concat([len, chunk]));
+async function inspectApkArchive(file){
+  if(!(await hasZipHeader(file))) throw new Error("File does not have a ZIP/APK header");
+  return new Promise((resolve,reject)=>{
+    yauzl.open(file,{lazyEntries:true,autoClose:true,validateEntrySizes:true,strictFileNames:true},(error,zip)=>{
+      if(error)return reject(error);
+      let entries=0,totalExpanded=0,manifest=false,settled=false;
+      const fail=err=>{if(!settled){settled=true;try{zip.close();}catch(_){}reject(err);}};
+      zip.on("error",fail);
+      zip.on("entry",entry=>{
+        entries++;totalExpanded+=entry.uncompressedSize||0;
+        if(entry.fileName==="AndroidManifest.xml")manifest=true;
+        if(entry.fileName.startsWith("/")||entry.fileName.split("/").includes(".."))return fail(new Error("Unsafe archive path"));
+        if(entries>10000||totalExpanded>1024*1024*1024)return fail(new Error("APK archive exceeds inspection limits"));
+        zip.readEntry();
       });
-      input.on("end", () => socket.write(Buffer.alloc(4)));
-      input.on("error", reject);
+      zip.on("end",()=>{
+        if(settled)return;settled=true;
+        if(!manifest)return reject(new Error("AndroidManifest.xml is missing"));
+        resolve({zipEntries:entries,expandedBytes:totalExpanded,manifestPresent:true});
+      });
+      zip.readEntry();
     });
-    socket.on("data", data => response += data.toString("utf8"));
-    socket.on("end", () => {
-      if (response.includes("OK")) resolve({ clean: true, engine: "ClamAV", result: response.trim() });
-      else if (response.includes("FOUND")) resolve({ clean: false, engine: "ClamAV", result: response.trim() });
-      else reject(new Error("Unexpected ClamAV response: " + response));
-    });
-    socket.on("timeout", () => { socket.destroy(); reject(new Error("ClamAV timeout")); });
-    socket.on("error", reject);
   });
 }
-async function processOne(row) {
-  const temp = path.join(os.tmpdir(), "orbit-" + crypto.randomUUID() + ".apk");
-  try {
-    const object = await s3.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: row.object_key }));
-    await streamToFile(object.Body, temp);
-    const hash = await sha256File(temp);
-    const scan = await scanWithClamAv(temp);
-    const status = scan.clean ? "clean" : "detected";
-    const review = scan.clean ? "pending_review" : "rejected";
-    await pool.query("UPDATE app_versions SET sha256=$1,scan_status=$2,review_status=$3,scan_report=$4::jsonb WHERE id=$5", [hash,status,review,JSON.stringify({ ...scan, completedAt: new Date().toISOString(), automatedScanIsNotAGuarantee: true }),row.id]);
-    console.log("Scanned version", row.id, status);
-  } catch (err) {
-    const message = String(err.message || "Scanner unavailable").slice(0, 300);
-    await pool.query("UPDATE app_versions SET scan_status='unavailable',review_status='quarantined',scan_report=$1::jsonb WHERE id=$2", [JSON.stringify({ error: message, requiresManualReview: true }),row.id]);
-    console.error("Scan unavailable for", row.id, message);
-  } finally { await fsp.unlink(temp).catch(() => {}); }
+async function scanWithClamAv(file){
+  const host=process.env.CLAMAV_HOST||"127.0.0.1",port=Number(process.env.CLAMAV_PORT||3310);
+  return new Promise((resolve,reject)=>{
+    const socket=net.createConnection({host,port});let response="";
+    socket.setTimeout(120000);
+    socket.on("connect",()=>{
+      socket.write("zINSTREAM\0");
+      const input=fs.createReadStream(file);
+      input.on("data",chunk=>{
+        const len=Buffer.alloc(4);len.writeUInt32BE(chunk.length);
+        if(!socket.write(Buffer.concat([len,chunk]))){input.pause();socket.once("drain",()=>input.resume());}
+      });
+      input.on("end",()=>socket.write(Buffer.alloc(4)));
+      input.on("error",reject);
+    });
+    socket.on("data",data=>response+=data.toString("utf8"));
+    socket.on("end",()=>{
+      if(response.includes("FOUND"))resolve({clean:false,engine:"ClamAV",result:response.trim()});
+      else if(response.includes("OK"))resolve({clean:true,engine:"ClamAV",result:response.trim()});
+      else reject(new Error("Unexpected ClamAV response: "+response));
+    });
+    socket.on("timeout",()=>{socket.destroy();reject(new Error("ClamAV timeout"));});
+    socket.on("error",reject);
+  });
 }
-async function main() {
-  if (!process.env.DATABASE_URL || !process.env.S3_BUCKET || !process.env.S3_ACCESS_KEY_ID || !process.env.S3_SECRET_ACCESS_KEY) throw new Error("Worker storage/database configuration is incomplete");
+async function processOne(row){
+  const temp=path.join(os.tmpdir(),"orbit-"+crypto.randomUUID()+".apk");
+  try{
+    const object=await s3.send(new GetObjectCommand({Bucket:process.env.S3_BUCKET,Key:row.object_key}));
+    await streamToFile(object.Body,temp);
+    const archive=await inspectApkArchive(temp);
+    const hash=await sha256File(temp);
+    const scan=await scanWithClamAv(temp);
+    const scanStatus=scan.clean?"clean":"detected";
+    const reviewStatus=scan.clean?"pending_review":"rejected";
+    await pool.query("UPDATE app_versions SET sha256=$1,scan_status=$2,review_status=$3,scan_report=$4::jsonb WHERE id=$5",[hash,scanStatus,reviewStatus,JSON.stringify({...archive,...scan,completedAt:new Date().toISOString(),automatedScanIsNotAGuarantee:true}),row.id]);
+    console.log("Scanned version",row.id,scanStatus);
+  }catch(err){
+    const message=String(err.message||"Scanner unavailable").slice(0,300);
+    await pool.query("UPDATE app_versions SET scan_status='unavailable',review_status='quarantined',scan_report=$1::jsonb WHERE id=$2",[JSON.stringify({error:message,requiresManualReview:true}),row.id]);
+    console.error("Scan unavailable for",row.id,message);
+  }finally{await fsp.unlink(temp).catch(()=>{});}
+}
+async function main(){
+  if(!process.env.DATABASE_URL||!process.env.S3_BUCKET||!process.env.S3_ACCESS_KEY_ID||!process.env.S3_SECRET_ACCESS_KEY)throw new Error("Worker storage/database configuration is incomplete");
   console.log("Orbit Shield worker started; untrusted APKs are never executed.");
-  for (;;) {
-    try {
-      const result = await pool.query("SELECT id,object_key FROM app_versions WHERE review_status='quarantined' AND scan_status='queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED");
-      if (result.rowCount) await processOne(result.rows[0]);
-      else await sleep(5000);
-    } catch (err) { console.error("Worker loop error:", err.message); await sleep(8000); }
+  for(;;){
+    try{
+      const result=await pool.query("WITH next_job AS (SELECT id FROM app_versions WHERE review_status='quarantined' AND scan_status='queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) UPDATE app_versions v SET scan_status='processing' FROM next_job WHERE v.id=next_job.id RETURNING v.id,v.object_key");
+      if(result.rowCount)await processOne(result.rows[0]);else await sleep(5000);
+    }catch(err){console.error("Worker loop error:",err.message);await sleep(8000);}
   }
 }
-if (require.main === module) main().catch(err => { console.error(err); process.exit(1); });
-module.exports = { sha256File, scanWithClamAv };
+if(require.main===module)main().catch(err=>{console.error(err);process.exit(1);});
+module.exports={inspectApkArchive,scanWithClamAv};
