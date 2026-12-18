@@ -98,79 +98,135 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFFF5F6FC.toInt())
+            setBackgroundColor(0xFFF6F7FC.toInt())
         }
-        val header = LinearLayout(this).apply {
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(28), dp(22), dp(20))
-            setBackgroundColor(0xFF211B45.toInt())
+            setPadding(dp(18), dp(18), dp(18), dp(18))
         }
-        header.addView(text("ORBIT STORE", 13f, 0xFFC9C1FF.toInt(), true))
-        header.addView(text("Descubre aplicaciones", 27f, 0xFFFFFFFF.toInt(), true).apply {
-            setPadding(0, dp(10), 0, dp(4))
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(24), dp(22), dp(24))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF211B45.toInt(), 0xFF493A86.toInt(), 0xFF6755C8.toInt())
+            ).apply { cornerRadius = dp(24).toFloat() }
+            elevation = dp(3).toFloat()
+        }
+        val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val brandMark = TextView(this).apply {
+            text = "O"; textSize = 17f; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(0xFF2B225A.toInt()); gravity = Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(12).toFloat()
+            }
+        }
+        brandRow.addView(brandMark, params(dp(38), dp(38)))
+        brandRow.addView(text("ORBIT STORE", 13f, 0xFFE6E0FF.toInt(), true).apply {
+            setPadding(dp(10), 0, 0, 0)
         })
-        header.addView(text("Aplicaciones publicadas y descargas verificadas.", 14f, 0xFFE0DDF2.toInt()))
-        page.addView(header, params())
-        val connection = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(4))
+        hero.addView(brandRow)
+        hero.addView(text("Descubre tu\npróxima app favorita", 28f, 0xFFFFFFFF.toInt(), true).apply {
+            setPadding(0, dp(22), 0, dp(8))
+        })
+        hero.addView(text("Aplicaciones seleccionadas, descargas seguras y versiones verificadas.", 14f, 0xFFE5E1F7.toInt()))
+        content.addView(hero, params().apply { bottomMargin = dp(18) })
+
+        val cloudCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), 0xFFE8E9F2.toInt())
+            }
+            elevation = dp(1).toFloat()
         }
+        val cloudTitle = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        cloudTitle.addView(text("Conexión a Orbit Cloud", 16f, 0xFF20243A.toInt(), true), LinearLayout.LayoutParams(0, -2, 1f))
+        cloudTitle.addView(text("HTTPS", 10f, 0xFF4D3AA7.toInt(), true).apply {
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFFF0EDFF.toInt()); cornerRadius = dp(20).toFloat()
+            }
+        })
+        cloudCard.addView(cloudTitle)
+        cloudCard.addView(text("Conecta con el servidor para cargar el catálogo.", 12f, 0xFF777B8E.toInt()).apply {
+            setPadding(0, dp(5), 0, dp(12))
+        })
+        val connection = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         apiInput = EditText(this).apply {
-            hint = "URL HTTPS de Orbit Cloud"
+            hint = "https://tu-servidor.com"
             textSize = 13f
             setSingleLine(true)
             setTextColor(0xFF20243A.toInt())
-            setHintTextColor(0xFF777B8E.toInt())
+            setHintTextColor(0xFF9296A6.toInt())
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), 0xFFE1E3EE.toInt())
+                setColor(0xFFF8F9FD.toInt()); cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFFE2E4EF.toInt())
             }
         }
         connection.addView(apiInput, LinearLayout.LayoutParams(0, dp(48), 1f))
         connectButton = Button(this).apply {
-            text = "Conectar"
-            textSize = 12f
-            isAllCaps = false
+            text = "Conectar"; textSize = 12f; isAllCaps = false
+            setTextColor(0xFFFFFFFF.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF5948B7.toInt()); cornerRadius = dp(12).toFloat()
+            }
             setOnClickListener { loadCatalog() }
         }
         connection.addView(connectButton, params(dp(104), dp(48)).apply { leftMargin = dp(8) })
-        page.addView(connection, params())
-        status = text("Conecta con Orbit Cloud para cargar el catálogo.", 13f, 0xFF626A80.toInt()).apply {
-            setPadding(dp(20), dp(8), dp(20), dp(8))
+        cloudCard.addView(connection)
+        status = text("Sin conexión al servidor", 12f, 0xFF777B8E.toInt()).apply {
+            setPadding(0, dp(12), 0, 0)
         }
-        page.addView(status, params())
+        cloudCard.addView(status)
+        content.addView(cloudCard, params().apply { bottomMargin = dp(22) })
+
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(8))
+            setPadding(dp(2), 0, dp(2), dp(12))
         }
-        titleRow.addView(text("Catálogo", 20f, 0xFF20243A.toInt(), true), LinearLayout.LayoutParams(0, -2, 1f))
+        val titleStack = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titleStack.addView(text("Explora aplicaciones", 20f, 0xFF20243A.toInt(), true))
+        titleStack.addView(text("Catálogo de Orbit Store", 12f, 0xFF85899A.toInt()).apply {
+            setPadding(0, dp(3), 0, 0)
+        })
+        titleRow.addView(titleStack, LinearLayout.LayoutParams(0, -2, 1f))
         titleRow.addView(Button(this).apply {
             text = "Actualizar"; textSize = 11f; isAllCaps = false
+            setTextColor(0xFF4D3AA7.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFFEDEAFF.toInt()); cornerRadius = dp(12).toFloat()
+            }
             setOnClickListener { loadCatalog() }
-        }, params(dp(112), dp(42)))
-        page.addView(titleRow, params())
+        }, params(dp(104), dp(42)))
+        content.addView(titleRow)
+
         catalog = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(4), dp(16), dp(20))
+            setPadding(0, dp(2), 0, dp(12))
         }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            addView(catalog)
-        }
+        content.addView(catalog, params())
+        scroll.addView(content)
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
         installButton = Button(this).apply {
             text = "Abrir instalador de Android"
+            isAllCaps = false
             isEnabled = false
+            setTextColor(0xFFFFFFFF.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFFB8B5C8.toInt()); cornerRadius = dp(14).toFloat()
+            }
             setOnClickListener { openSystemInstaller() }
         }
-        page.addView(installButton, params().apply {
-            setMargins(dp(16), dp(4), dp(16), dp(14))
-        })
+        page.addView(installButton, params().apply { setMargins(dp(18), dp(8), dp(18), dp(14)) })
         setContentView(page)
-        renderEmpty("Conecta con tu servidor para ver las aplicaciones disponibles.")
+        renderEmpty("Conecta Orbit Cloud para descubrir las aplicaciones disponibles.")
     }
 
     private fun apiBase(base: String): String = base.trimEnd('/').let { if (it.endsWith("/api")) it else "$it/api" }
@@ -218,52 +274,85 @@ class MainActivity : Activity() {
 
     private fun renderEmpty(message: String) {
         catalog.removeAllViews()
-        catalog.addView(text(message, 14f, 0xFF777B8E.toInt()).apply {
-            setPadding(dp(8), dp(18), dp(8), dp(18))
+        val empty = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(22), dp(28), dp(22), dp(28))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0xFFE8E9F2.toInt())
+            }
+        }
+        val symbol = TextView(this).apply {
+            text = "✦"; textSize = 28f; setTextColor(0xFF6958C5.toInt()); gravity = Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFFF0EDFF.toInt()); cornerRadius = dp(20).toFloat()
+            }
+        }
+        empty.addView(symbol, params(dp(58), dp(58)))
+        empty.addView(text("Tu catálogo te espera", 16f, 0xFF30334A.toInt(), true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(5))
         })
+        empty.addView(text(message, 13f, 0xFF777B8E.toInt()).apply {
+            gravity = Gravity.CENTER
+        })
+        catalog.addView(empty, params().apply { topMargin = dp(4) })
     }
 
     private fun renderCatalog() {
         catalog.removeAllViews()
         if (apps.isEmpty()) {
-            renderEmpty("No hay aplicaciones publicadas por ahora.")
+            renderEmpty("No hay aplicaciones publicadas por ahora. Vuelve a revisar más tarde.")
             return
         }
         apps.forEach { app ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), dp(14), dp(16), dp(14))
+                setPadding(dp(16), dp(16), dp(16), dp(14))
                 background = android.graphics.drawable.GradientDrawable().apply {
                     setColor(0xFFFFFFFF.toInt())
-                    cornerRadius = dp(16).toFloat()
-                    setStroke(dp(1), 0xFFE8E9F1.toInt())
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), 0xFFE7E8F1.toInt())
                 }
+                elevation = dp(1).toFloat()
             }
-            val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val heading = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
             val icon = TextView(this).apply {
                 text = app.optString("title", "A").take(1).uppercase(Locale.getDefault())
                 textSize = 21f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFFFFFFFF.toInt())
                 gravity = Gravity.CENTER
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(0xFF6755C8.toInt()); cornerRadius = dp(13).toFloat()
+                    setColor(0xFF6755C8.toInt()); cornerRadius = dp(14).toFloat()
                 }
             }
-            heading.addView(icon, params(dp(48), dp(48)))
+            heading.addView(icon, params(dp(52), dp(52)))
             val names = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), 0, 0, 0)
             }
-            names.addView(text(app.optString("title", "Aplicación"), 17f, 0xFF20243A.toInt(), true))
-            names.addView(text(app.optString("category", "Aplicación") + "  ·  v" + app.optString("version_name", "—"), 12f, 0xFF777B8E.toInt()))
+            names.addView(text(app.optString("title", "Aplicación"), 16f, 0xFF20243A.toInt(), true))
+            names.addView(text(app.optString("category", "Aplicación") + "  ·  v" + app.optString("version_name", "—"), 12f, 0xFF85899A.toInt()).apply {
+                setPadding(0, dp(4), 0, 0)
+            })
             heading.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(heading)
             val description = app.optString("description", "").ifBlank { "Aplicación publicada en Orbit Store." }
-            card.addView(text(description, 13f, 0xFF555D73.toInt()).apply { setPadding(0, dp(12), 0, dp(10)) })
-            card.addView(Button(this).apply {
-                text = "Descargar y verificar"
-                isAllCaps = false
+            card.addView(text(description, 13f, 0xFF596076.toInt()).apply {
+                setPadding(0, dp(14), 0, dp(12))
+            })
+            val download = Button(this).apply {
+                text = "Descargar y verificar  ↓"
+                textSize = 12f; isAllCaps = false
+                setTextColor(0xFFFFFFFF.toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFF5948B7.toInt()); cornerRadius = dp(12).toFloat()
+                }
                 setOnClickListener { fetchVersionAndDownload(app) }
-            }, params().apply { topMargin = dp(2) })
+            }
+            card.addView(download, params().apply { topMargin = dp(2) })
             catalog.addView(card, params().apply { bottomMargin = dp(12) })
         }
     }
