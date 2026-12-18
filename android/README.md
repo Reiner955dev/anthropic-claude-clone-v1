@@ -21,7 +21,7 @@ El APK de prueba se genera en \`android/app/build/outputs/apk/debug/app-debug.ap
 5. Si coincide, permite abrir el instalador oficial de Android.
 6. Android solicita la autorización correspondiente y la persona confirma la instalación.
 
-Este prototipo recibe URL y hash manualmente. La conexión con las fichas de catálogo y OrbitGo queda pendiente. No instala aplicaciones silenciosamente ni evita los controles de Android.
+Este prototipo consulta `GET /api/apps/:versionId/download` en Orbit Cloud. Copia el ID de versión desde la ficha publicada y configura la URL HTTPS de la API. La integración de inicio de sesión OrbitGo y enlaces profundos desde la web queda pendiente. No instala aplicaciones silenciosamente ni evita los controles de Android.
 
 ## Lanzamiento
 
