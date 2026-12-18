@@ -20,8 +20,8 @@ services:
       MINIO_ROOT_USER: orbit-local
       MINIO_ROOT_PASSWORD: replace-local-secret
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - orbit_minio:/data
   minio-init:
@@ -32,7 +32,7 @@ services:
   clamav:
     image: clamav/clamav:stable
     ports:
-      - "3310:3310"
+      - "127.0.0.1:3310:3310"
     volumes:
       - clamav_data:/var/lib/clamav
   api:
@@ -50,7 +50,7 @@ services:
       postgres: { condition: service_healthy }
       minio-init: { condition: service_completed_successfully }
       clamav: { condition: service_started }
-    ports: ["4000:4000"]
+    ports: ["127.0.0.1:4000:4000"]
   shield-worker:
     build: ./server
     command: ["node","src/worker.js"]
