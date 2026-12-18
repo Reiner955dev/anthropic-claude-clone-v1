@@ -119,7 +119,7 @@ class MainActivity : Activity() {
         apiInput = EditText(this).apply {
             hint = "URL HTTPS de Orbit Cloud"
             textSize = 13f
-            singleLine = true
+            setSingleLine(true)
             setTextColor(0xFF20243A.toInt())
             setHintTextColor(0xFF777B8E.toInt())
             setPadding(dp(12), dp(8), dp(12), dp(8))
