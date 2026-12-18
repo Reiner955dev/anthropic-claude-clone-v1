@@ -25,7 +25,7 @@ jobs:
         working-directory: server
         run: npm test
       - name: Check frontend JavaScript
-        run: node --check app.js && node --check orbitgo.js && node --check orbit-admin.js
+        run: node --check app.js && node --check orbitgo.js && node --check orbit-admin.js && node --check orbit-catalog.js
 
   android-build:
     runs-on: ubuntu-latest
