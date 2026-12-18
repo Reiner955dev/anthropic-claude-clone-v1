@@ -2,15 +2,18 @@
   const apiBase=()=>window.ORBIT_API_BASE||"/api";
   const page=document.getElementById("page");
   if(!page)return;
+  let loading=false;
   async function renderCloudCatalog(){
-    if(document.getElementById("orbitCloudCatalog"))return;
+    if(loading||document.getElementById("orbitCloudCatalog"))return;
+    loading=true;
     let apps=[];
     try{
       const response=await fetch(apiBase()+"/apps",{credentials:"include"});
       if(!response.ok)return;
       const data=await response.json();
       apps=Array.isArray(data.apps)?data.apps:[];
-    }catch(_){return;}
+    }catch(_){loading=false;return;}
+    loading=false;
     if(!apps.length)return;
     const section=document.createElement("section");
     section.id="orbitCloudCatalog";
