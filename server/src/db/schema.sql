@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS app_versions (
   object_key TEXT NOT NULL UNIQUE,
   file_size BIGINT NOT NULL CHECK (file_size > 0),
   sha256 CHAR(64),
-  scan_status TEXT NOT NULL DEFAULT 'queued' CHECK (scan_status IN ('queued','clean','detected','unavailable','error')),
+  scan_status TEXT NOT NULL DEFAULT 'queued' CHECK (scan_status IN ('queued','processing','clean','detected','unavailable','error')),
   review_status TEXT NOT NULL DEFAULT 'quarantined' CHECK (review_status IN ('quarantined','pending_review','approved','rejected')),
   scan_report JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
