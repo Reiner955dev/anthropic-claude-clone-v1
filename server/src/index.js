@@ -70,6 +70,10 @@ function requireAdmin(req, res, next) {
   if (!req.session.user || !["admin", "publisher"].includes(req.session.user.role)) return res.status(403).json({ error: "Publisher permission required" });
   next();
 }
+function requireAdminOnly(req, res, next) {
+  if (!req.session.user || req.session.user.role !== "admin") return res.status(403).json({ error: "Administrator permission required" });
+  next();
+}
 function cleanUser(row) { return { id: row.id, email: row.email, displayName: row.display_name, role: row.role }; }
 
 app.get("/api/health", async (req, res) => {
@@ -174,7 +178,7 @@ app.get("/api/admin/uploads", requireUser, requireAdmin, async (req, res, next) 
     res.json({ uploads: result.rows });
   } catch (err) { next(err); }
 });
-app.patch("/api/admin/uploads/:id/review", requireUser, requireAdmin, csrf, async (req, res, next) => {
+app.patch("/api/admin/uploads/:id/review", requireUser, requireAdminOnly, csrf, async (req, res, next) => {
   try {
     const input = z.object({ decision: z.enum(["approved", "rejected"]), note: z.string().max(500).optional().default("") }).parse(req.body);
     const result = await pool.query("UPDATE app_versions SET review_status=$1,reviewed_at=now(),reviewed_by=$2,scan_report=scan_report || $3::jsonb WHERE id=$4 AND scan_status='clean' AND review_status='pending_review' RETURNING id,review_status", [input.decision, req.session.user.id, JSON.stringify({ reviewerNote: input.note }), req.params.id]);
