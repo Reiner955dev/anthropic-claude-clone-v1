@@ -8,3 +8,7 @@ local.properties
 .DS_Store
 *.apk
 *.aab
+
+# Orbit Store backend secrets and dependencies
+server/.env
+server/node_modules/
