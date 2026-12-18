@@ -90,7 +90,8 @@ async function main(){
   console.log("Orbit Shield worker started; untrusted APKs are never executed.");
   for(;;){
     try{
-      const result=await pool.query("WITH next_job AS (SELECT id FROM app_versions WHERE review_status='quarantined' AND scan_status='queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) UPDATE app_versions v SET scan_status='processing' FROM next_job WHERE v.id=next_job.id RETURNING v.id,v.object_key");
+      await pool.query("UPDATE app_versions SET scan_status='queued',scan_report=scan_report || jsonb_build_object('requeuedAt',now()) WHERE scan_status='processing' AND (scan_report->>'startedAt')::timestamptz < now() - interval '20 minutes'");
+      const result=await pool.query("WITH next_job AS (SELECT id FROM app_versions WHERE review_status='quarantined' AND scan_status='queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) UPDATE app_versions v SET scan_status='processing',scan_report=jsonb_build_object('startedAt',now()) FROM next_job WHERE v.id=next_job.id RETURNING v.id,v.object_key");
       if(result.rowCount)await processOne(result.rows[0]);else await sleep(5000);
     }catch(err){console.error("Worker loop error:",err.message);await sleep(8000);}
   }
