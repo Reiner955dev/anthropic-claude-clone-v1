@@ -23,3 +23,8 @@
 ## Android
 
 Orbit Store puede descargar y verificar paquetes. En Android normal debe abrir el instalador oficial del sistema y dejar que la persona confirme la instalación. No se debe intentar eludir esa autorización.
+
+
+## Alcance implementado en esta rama
+
+El worker actual comprueba que el archivo tenga estructura ZIP, que incluya `AndroidManifest.xml`, calcula SHA-256 y consulta ClamAV. No interpreta todavía todos los permisos/componentes del manifiesto, no valida criptográficamente certificados APK ni ejecuta análisis dinámico. Esas capacidades están planificadas y no deben anunciarse como activas. El resultado limpio solo permite pasar a revisión humana.
