@@ -125,7 +125,7 @@ class MainActivity : Activity() {
 
     private fun enqueueDownload(url:String, suggestedName:String) {
         val safeName=suggestedName.replace(Regex("[^A-Za-z0-9._-]"),"_").take(80).ifBlank { "orbit-app.apk" }
-        val fileName="orbit-\${System.currentTimeMillis()}-$safeName"
+        val fileName="orbit-${System.currentTimeMillis()}-$safeName"
         downloadedApk=File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),fileName)
         val request=DownloadManager.Request(Uri.parse(url))
             .setTitle("Orbit Store")
@@ -178,7 +178,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
             return
         }
-        val uri=FileProvider.getUriForFile(this,"\$packageName.fileprovider",file)
+        val uri=FileProvider.getUriForFile(this,"$packageName.fileprovider",file)
         val intent=Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri,"application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
