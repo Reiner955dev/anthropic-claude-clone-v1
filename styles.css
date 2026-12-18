@@ -18,3 +18,16 @@
 .light .form-input{background:#f8f9fd;color:#1d2941;border-color:#d5dceb}
 .light .field-label{color:#53627b}
 @media(max-width:560px){.form-row{grid-template-columns:1fr}}
+
+.admin-tools{max-width:760px;margin-top:24px}
+.admin-tools>button{margin-bottom:12px}
+.upload-row{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#111a2a;margin:8px 0}
+.upload-row b,.upload-row small{display:block;overflow-wrap:anywhere}
+.upload-row b{font-size:12px}
+.upload-row small{font-size:9px;color:#8c9bb2;margin-top:5px}
+.review-actions{display:flex;gap:7px;flex:none}
+.review-actions button{border:1px solid #485775;background:#1b2840;color:#e9efff;border-radius:7px;padding:8px 10px;font-size:10px}
+.review-actions button:first-child{border-color:#397c69;color:#8fe0c2}
+.review-actions button:last-child{border-color:#8b4f5a;color:#ffb1b1}
+.light .upload-row{background:#fff}
+@media(max-width:560px){.upload-row{align-items:flex-start;flex-direction:column}.review-actions{width:100%}}
