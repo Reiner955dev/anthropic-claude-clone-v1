@@ -40,8 +40,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildScreen()
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, filter, RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(downloadReceiver, filter)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(downloadReceiver, filter)
     }
 
     private fun buildScreen() {
@@ -82,7 +82,7 @@ class MainActivity : Activity() {
         val expected=hashInput.text.toString().trim().lowercase(Locale.US)
         if(!url.startsWith("https://")) { status.text="Solo se permiten enlaces HTTPS."; return }
         if(!expected.matches(Regex("^[a-f0-9]{64}$"))) { status.text="Introduce un SHA-256 válido de 64 caracteres."; return }
-        val fileName="orbit-\${System.currentTimeMillis()}.apk"
+        val fileName="orbit-${System.currentTimeMillis()}.apk"
         downloadedApk=File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),fileName)
         val request=DownloadManager.Request(Uri.parse(url))
             .setTitle("Orbit Store")
@@ -136,7 +136,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
             return
         }
-        val uri=FileProvider.getUriForFile(this,"\$packageName.fileprovider",file)
+        val uri=FileProvider.getUriForFile(this,"$packageName.fileprovider",file)
         val intent=Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri,"application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
