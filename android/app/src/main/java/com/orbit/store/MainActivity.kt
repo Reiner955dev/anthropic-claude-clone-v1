@@ -6,15 +6,20 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.File
@@ -26,13 +31,16 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var apiInput: EditText
-    private lateinit var versionInput: EditText
     private lateinit var status: TextView
+    private lateinit var catalog: LinearLayout
+    private lateinit var connectButton: Button
     private lateinit var installButton: Button
     private var activeDownloadId = -1L
     private var downloadedApk: File? = null
     private var expectedSha256: String? = null
     private val executor = Executors.newSingleThreadExecutor()
+    private val apps = mutableListOf<JSONObject>()
+    private val prefs by lazy { getSharedPreferences("orbit_store", Context.MODE_PRIVATE) }
 
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -50,201 +58,342 @@ class MainActivity : Activity() {
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(downloadReceiver, filter)
         resumeOrVerifySavedDownload()
+        val savedApi = prefs.getString("api_base", "") ?: ""
+        if (savedApi.isNotBlank()) {
+            apiInput.setText(savedApi)
+            loadCatalog()
+        }
     }
 
-    private fun downloadPreferences() = getSharedPreferences("orbit_download_state", Context.MODE_PRIVATE)
-
     private fun restoreDownloadState() {
-        val prefs = downloadPreferences()
         activeDownloadId = prefs.getLong("download_id", -1L)
         expectedSha256 = prefs.getString("expected_sha256", null)
         downloadedApk = prefs.getString("file_path", null)?.let { File(it) }
     }
 
     private fun persistDownloadState() {
-        downloadPreferences().edit()
-            .putLong("download_id", activeDownloadId)
+        prefs.edit().putLong("download_id", activeDownloadId)
             .putString("expected_sha256", expectedSha256)
-            .putString("file_path", downloadedApk?.absolutePath)
-            .apply()
+            .putString("file_path", downloadedApk?.absolutePath).apply()
     }
 
     private fun clearDownloadState(deleteFile: Boolean) {
         if (deleteFile) downloadedApk?.delete()
-        downloadPreferences().edit().clear().apply()
+        prefs.edit().remove("download_id").remove("expected_sha256").remove("file_path").apply()
         activeDownloadId = -1L
         expectedSha256 = null
         downloadedApk = null
     }
 
-    private fun resumeOrVerifySavedDownload() {
-        val id = activeDownloadId
-        if (id <= 0L) {
-            status.text = "Estado: esperando una versión."
-            return
-        }
-        val cursor = (getSystemService(DOWNLOAD_SERVICE) as DownloadManager)
-            .query(DownloadManager.Query().setFilterById(id))
-        cursor.use {
-            if (!it.moveToFirst()) {
-                clearDownloadState(deleteFile = true)
-                status.text = "La descarga anterior ya no está disponible. Inicia una nueva."
-                return
-            }
-            when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
-                DownloadManager.STATUS_SUCCESSFUL -> verifyCompletedDownload(id)
-                DownloadManager.STATUS_PENDING,
-                DownloadManager.STATUS_RUNNING,
-                DownloadManager.STATUS_PAUSED -> status.text = "Descarga en curso. Se verificará automáticamente al terminar."
-                else -> {
-                    clearDownloadState(deleteFile = true)
-                    status.text = "La descarga anterior falló. Puedes intentarlo de nuevo."
-                }
-            }
-        }
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun text(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
     }
+    private fun params(width: Int = ViewGroup.LayoutParams.MATCH_PARENT, height: Int = ViewGroup.LayoutParams.WRAP_CONTENT) =
+        LinearLayout.LayoutParams(width, height)
 
     private fun buildScreen() {
-        val root = LinearLayout(this).apply {
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(36, 48, 36, 36)
             setBackgroundColor(0xFFF5F6FC.toInt())
         }
-        root.addView(TextView(this).apply { text = "ORBIT STORE"; textSize = 13f; setTextColor(0xFF6554C0.toInt()) })
-        root.addView(TextView(this).apply {
-            text = "Descarga verificada"; textSize = 27f; setTextColor(0xFF17213A.toInt()); setPadding(0,12,0,8)
-        })
-        root.addView(TextView(this).apply {
-            text = "Conecta con Orbit Cloud usando la URL de la API y el ID de una versión publicada. Se verifica SHA-256 antes de abrir el instalador oficial."
-            textSize = 14f; setTextColor(0xFF5E6A82.toInt())
-        })
-        apiInput = field("API HTTPS, por ejemplo https://tu-dominio/api")
-        versionInput = field("ID de versión de Orbit Store")
-        root.addView(apiInput); root.addView(versionInput)
-        root.addView(Button(this).apply {
-            text = "Consultar versión, descargar y verificar"
-            setOnClickListener { fetchVersionAndDownload() }
-        }, matchWidth())
-        status = TextView(this).apply {
-            text = "Estado: esperando una versión."
-            textSize = 13f; setTextColor(0xFF42506A.toInt()); setPadding(0,20,0,12)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(28), dp(22), dp(20))
+            setBackgroundColor(0xFF211B45.toInt())
         }
-        root.addView(status)
+        header.addView(text("ORBIT STORE", 13f, 0xFFC9C1FF.toInt(), true))
+        header.addView(text("Descubre aplicaciones", 27f, 0xFFFFFFFF.toInt(), true).apply {
+            setPadding(0, dp(10), 0, dp(4))
+        })
+        header.addView(text("Aplicaciones publicadas y descargas verificadas.", 14f, 0xFFE0DDF2.toInt()))
+        page.addView(header, params())
+        val connection = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(4))
+        }
+        apiInput = EditText(this).apply {
+            hint = "URL HTTPS de Orbit Cloud"
+            textSize = 13f
+            singleLine = true
+            setTextColor(0xFF20243A.toInt())
+            setHintTextColor(0xFF777B8E.toInt())
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFFE1E3EE.toInt())
+            }
+        }
+        connection.addView(apiInput, LinearLayout.LayoutParams(0, dp(48), 1f))
+        connectButton = Button(this).apply {
+            text = "Conectar"
+            textSize = 12f
+            isAllCaps = false
+            setOnClickListener { loadCatalog() }
+        }
+        connection.addView(connectButton, params(dp(104), dp(48)).apply { leftMargin = dp(8) })
+        page.addView(connection, params())
+        status = text("Conecta con Orbit Cloud para cargar el catálogo.", 13f, 0xFF626A80.toInt()).apply {
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        page.addView(status, params())
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        titleRow.addView(text("Catálogo", 20f, 0xFF20243A.toInt(), true), LinearLayout.LayoutParams(0, -2, 1f))
+        titleRow.addView(Button(this).apply {
+            text = "Actualizar"; textSize = 11f; isAllCaps = false
+            setOnClickListener { loadCatalog() }
+        }, params(dp(112), dp(42)))
+        page.addView(titleRow, params())
+        catalog = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), dp(20))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(catalog)
+        }
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         installButton = Button(this).apply {
-            text = "Abrir instalador de Android"; isEnabled = false
+            text = "Abrir instalador de Android"
+            isEnabled = false
             setOnClickListener { openSystemInstaller() }
         }
-        root.addView(installButton, matchWidth())
-        setContentView(root)
+        page.addView(installButton, params().apply {
+            setMargins(dp(16), dp(4), dp(16), dp(14))
+        })
+        setContentView(page)
+        renderEmpty("Conecta con tu servidor para ver las aplicaciones disponibles.")
     }
 
-    private fun field(hintText: String) = EditText(this).apply {
-        hint = hintText; textSize = 14f; setSingleLine(true); setPadding(16,12,16,12)
-    }
-    private fun matchWidth() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin=14 }
-
-    private fun fetchVersionAndDownload() {
-        val base=apiInput.text.toString().trim().trimEnd('/')
-        val versionId=versionInput.text.toString().trim()
-        if(!base.startsWith("https://")) { status.text="La API debe usar HTTPS."; return }
-        if(versionId.isBlank()) { status.text="Introduce el ID de versión."; return }
-        installButton.isEnabled=false
-        status.text="Consultando Orbit Cloud..."
+    private fun loadCatalog() {
+        val base = apiInput.text.toString().trim().trimEnd('/')
+        if (!base.startsWith("https://")) {
+            status.text = "La dirección de Orbit Cloud debe comenzar con HTTPS."
+            return
+        }
+        prefs.edit().putString("api_base", base).apply()
+        connectButton.isEnabled = false
+        status.text = "Conectando y cargando aplicaciones..."
         executor.execute {
             var connection: HttpURLConnection? = null
             try {
-                connection=URL(base+"/apps/"+Uri.encode(versionId)+"/download").openConnection() as HttpURLConnection
-                connection.requestMethod="GET"
-                connection.connectTimeout=15000
-                connection.readTimeout=20000
-                connection.setRequestProperty("Accept","application/json")
-                val code=connection.responseCode
-                val body=(if(code in 200..299) connection.inputStream else connection.errorStream)
+                connection = URL("$base/apps").openConnection() as HttpURLConnection
+                connection.connectTimeout = 15000
+                connection.readTimeout = 20000
+                connection.setRequestProperty("Accept", "application/json")
+                val code = connection.responseCode
+                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
                     ?.bufferedReader()?.use { it.readText() } ?: ""
-                if(code !in 200..299) throw IllegalStateException("Orbit Cloud respondió HTTP $code")
-                val data=JSONObject(body)
-                val url=data.getString("url")
-                val hash=data.getString("sha256").lowercase(Locale.US)
-                if(!url.startsWith("https://")) throw IllegalStateException("El enlace firmado no usa HTTPS.")
-                if(!hash.matches(Regex("^[a-f0-9]{64}$"))) throw IllegalStateException("Orbit Cloud devolvió un SHA-256 inválido.")
+                if (code !in 200..299) throw IllegalStateException("Orbit Cloud respondió HTTP $code")
+                val result = JSONObject(body).optJSONArray("apps")
+                    ?: throw IllegalStateException("La respuesta no contiene el catálogo.")
+                val loaded = mutableListOf<JSONObject>()
+                for (i in 0 until result.length()) loaded.add(result.getJSONObject(i))
                 runOnUiThread {
-                    expectedSha256=hash
-                    enqueueDownload(url,data.optString("fileName","orbit-app.apk"))
+                    apps.clear()
+                    apps.addAll(loaded)
+                    status.text = if (apps.isEmpty()) "Todavía no hay aplicaciones publicadas." else "${apps.size} aplicación(es) disponibles."
+                    renderCatalog()
+                    connectButton.isEnabled = true
                 }
-            } catch(error: Exception) {
-                runOnUiThread { status.text="No se pudo obtener la versión: "+(error.message ?: "error de conexión") }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    status.text = "No se pudo cargar el catálogo: ${error.message ?: "error de conexión"}"
+                    renderEmpty("Revisa la URL y vuelve a conectar.")
+                    connectButton.isEnabled = true
+                }
             } finally { connection?.disconnect() }
         }
     }
 
-    private fun enqueueDownload(url:String, suggestedName:String) {
-        val safeName=suggestedName.replace(Regex("[^A-Za-z0-9._-]"),"_").take(80).ifBlank { "orbit-app.apk" }
-        val fileName="orbit-${System.currentTimeMillis()}-$safeName"
-        downloadedApk=File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),fileName)
-        val request=DownloadManager.Request(Uri.parse(url))
+    private fun renderEmpty(message: String) {
+        catalog.removeAllViews()
+        catalog.addView(text(message, 14f, 0xFF777B8E.toInt()).apply {
+            setPadding(dp(8), dp(18), dp(8), dp(18))
+        })
+    }
+
+    private fun renderCatalog() {
+        catalog.removeAllViews()
+        if (apps.isEmpty()) {
+            renderEmpty("No hay aplicaciones publicadas por ahora.")
+            return
+        }
+        apps.forEach { app ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFFFFFFFF.toInt())
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), 0xFFE8E9F1.toInt())
+                }
+            }
+            val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val icon = TextView(this).apply {
+                text = app.optString("title", "A").take(1).uppercase(Locale.getDefault())
+                textSize = 21f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFFFFFFFF.toInt())
+                gravity = Gravity.CENTER
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFF6755C8.toInt()); cornerRadius = dp(13).toFloat()
+                }
+            }
+            heading.addView(icon, params(dp(48), dp(48)))
+            val names = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), 0, 0, 0)
+            }
+            names.addView(text(app.optString("title", "Aplicación"), 17f, 0xFF20243A.toInt(), true))
+            names.addView(text(app.optString("category", "Aplicación") + "  ·  v" + app.optString("version_name", "—"), 12f, 0xFF777B8E.toInt()))
+            heading.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(heading)
+            val description = app.optString("description", "").ifBlank { "Aplicación publicada en Orbit Store." }
+            card.addView(text(description, 13f, 0xFF555D73.toInt()).apply { setPadding(0, dp(12), 0, dp(10)) })
+            card.addView(Button(this).apply {
+                text = "Descargar y verificar"
+                isAllCaps = false
+                setOnClickListener { fetchVersionAndDownload(app) }
+            }, params().apply { topMargin = dp(2) })
+            catalog.addView(card, params().apply { bottomMargin = dp(12) })
+        }
+    }
+
+    private fun fetchVersionAndDownload(app: JSONObject) {
+        val base = apiInput.text.toString().trim().trimEnd('/')
+        val versionId = app.optString("version_id", "")
+        if (versionId.isBlank()) {
+            status.text = "Esta aplicación no tiene una versión publicada válida."
+            return
+        }
+        status.text = "Consultando versión de ${app.optString("title", "la aplicación")}..."
+        installButton.isEnabled = false
+        executor.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL("$base/apps/" + Uri.encode(versionId) + "/download").openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 15000
+                connection.readTimeout = 20000
+                connection.setRequestProperty("Accept", "application/json")
+                val code = connection.responseCode
+                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() } ?: ""
+                if (code !in 200..299) throw IllegalStateException("Orbit Cloud respondió HTTP $code")
+                val data = JSONObject(body)
+                val url = data.getString("url")
+                val hash = data.getString("sha256").lowercase(Locale.US)
+                if (!url.startsWith("https://")) throw IllegalStateException("El enlace firmado no usa HTTPS.")
+                if (!hash.matches(Regex("^[a-f0-9]{64}$"))) throw IllegalStateException("SHA-256 inválido.")
+                runOnUiThread {
+                    expectedSha256 = hash
+                    enqueueDownload(url, data.optString("fileName", "orbit-app.apk"))
+                }
+            } catch (error: Exception) {
+                runOnUiThread { status.text = "No se pudo iniciar la descarga: ${error.message ?: "error"}" }
+            } finally { connection?.disconnect() }
+        }
+    }
+
+    private fun enqueueDownload(url: String, suggestedName: String) {
+        val safeName = suggestedName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80).ifBlank { "orbit-app.apk" }
+        val fileName = "orbit-${System.currentTimeMillis()}-$safeName"
+        downloadedApk = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
+        val request = DownloadManager.Request(Uri.parse(url))
             .setTitle("Orbit Store")
             .setDescription("Descargando APK para verificar su integridad")
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
-            .setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,fileName)
-        activeDownloadId=(getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, fileName)
+        activeDownloadId = (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
         persistDownloadState()
-        status.text="Descarga iniciada. Se comprobará SHA-256 antes de permitir la instalación."
+        status.text = "Descarga iniciada. SHA-256 se comprobará automáticamente."
     }
 
-    private fun verifyCompletedDownload(id:Long) {
-        val cursor=(getSystemService(DOWNLOAD_SERVICE) as DownloadManager).query(DownloadManager.Query().setFilterById(id))
+    private fun resumeOrVerifySavedDownload() {
+        if (activeDownloadId <= 0L) return
+        val cursor = (getSystemService(DOWNLOAD_SERVICE) as DownloadManager)
+            .query(DownloadManager.Query().setFilterById(activeDownloadId))
         cursor.use {
-            if(!it.moveToFirst()) { status.text="No se pudo consultar la descarga."; return }
-            val result=it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-            if(result!=DownloadManager.STATUS_SUCCESSFUL) {
-                clearDownloadState(deleteFile = true)
-                status.text="La descarga no terminó correctamente. No se abrirá el instalador."
+            if (!it.moveToFirst()) {
+                clearDownloadState(true)
+                return
+            }
+            when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                DownloadManager.STATUS_SUCCESSFUL -> verifyCompletedDownload(activeDownloadId)
+                DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED ->
+                    statusOrLater("Descarga en curso; se verificará al terminar.")
+                else -> {
+                    clearDownloadState(true)
+                    statusOrLater("La descarga anterior falló. Puedes volver a intentarlo.")
+                }
+            }
+        }
+    }
+
+    private fun statusOrLater(message: String) {
+        if (::status.isInitialized) status.text = message
+    }
+
+    private fun verifyCompletedDownload(id: Long) {
+        val cursor = (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).query(DownloadManager.Query().setFilterById(id))
+        cursor.use {
+            if (!it.moveToFirst() || it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) != DownloadManager.STATUS_SUCCESSFUL) {
+                clearDownloadState(true)
+                status.text = "La descarga no terminó correctamente. No se abrirá el instalador."
                 return
             }
         }
-        val file=downloadedApk
-        if(file==null||!file.isFile) { clearDownloadState(deleteFile = true); status.text="No se encontró el archivo descargado."; return }
-        val actual=sha256(file)
-        val expected=expectedSha256
-        if(expected==null||!actual.equals(expected,true)) {
-            clearDownloadState(deleteFile = true)
-            status.text="La huella no coincide. Archivo descartado; no se instalará."
-            installButton.isEnabled=false; return
+        val file = downloadedApk
+        if (file == null || !file.isFile) {
+            clearDownloadState(true); status.text = "No se encontró el archivo descargado."; return
         }
-        status.text="Integridad comprobada. Pulsa para abrir el instalador oficial de Android."
-        installButton.isEnabled=true
+        val actual = sha256(file)
+        if (expectedSha256 == null || !actual.equals(expectedSha256, true)) {
+            clearDownloadState(true)
+            status.text = "La huella no coincide. Archivo descartado; no se instalará."
+            installButton.isEnabled = false
+            return
+        }
+        status.text = "Integridad comprobada. Ya puedes abrir el instalador oficial de Android."
+        installButton.isEnabled = true
     }
 
-    private fun sha256(file:File):String {
-        val digest=MessageDigest.getInstance("SHA-256")
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
-            val buffer=ByteArray(64*1024)
-            while(true) { val count=input.read(buffer); if(count<0) break; digest.update(buffer,0,count) }
+            val buffer = ByteArray(64 * 1024)
+            while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun openSystemInstaller() {
-        val file=downloadedApk
-        if(file==null||!file.isFile) { status.text="Primero descarga y verifica un APK."; return }
-        if(android.os.Build.VERSION.SDK_INT>=26&&!packageManager.canRequestPackageInstalls()) {
-            status.text="Android requiere que autorices esta fuente. Activa el permiso y vuelve a pulsar el botón."
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
+        val file = downloadedApk
+        if (file == null || !file.isFile) { status.text = "Primero descarga y verifica un APK."; return }
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            status.text = "Android requiere autorizar esta fuente antes de continuar."
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
-        val uri=FileProvider.getUriForFile(this,"$packageName.fileprovider",file)
-        val intent=Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri,"application/vnd.android.package-archive")
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        startActivity(Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        startActivity(intent)
+        })
     }
 
     override fun onDestroy() {
-        try { unregisterReceiver(downloadReceiver) } catch (_:IllegalArgumentException) {}
+        try { unregisterReceiver(downloadReceiver) } catch (_: IllegalArgumentException) {}
         executor.shutdownNow()
         super.onDestroy()
     }
