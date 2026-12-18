@@ -25,7 +25,7 @@ services:
     volumes:
       - orbit_minio:/data
   objectstore-init:
-    image: docker.io/pgsty/mc:RELEASE.2026-12-16T00-00-00Z
+    image: docker.io/pgsty/silo:RELEASE.2026-12-16T00-00-00Z
     depends_on: [objectstore]
     entrypoint: ["/bin/sh", "-c"]
     command: "until mc alias set local http://objectstore:9000 orbit-local replace-local-secret; do sleep 2; done; mc mb --ignore-existing local/orbit-quarantine; mc anonymous set none local/orbit-quarantine"
