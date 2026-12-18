@@ -81,8 +81,14 @@ async function processOne(row){
     console.log("Scanned version",row.id,scanStatus);
   }catch(err){
     const message=String(err.message||"Scanner unavailable").slice(0,300);
-    await pool.query("UPDATE app_versions SET scan_status='unavailable',review_status='quarantined',scan_report=$1::jsonb WHERE id=$2",[JSON.stringify({error:message,requiresManualReview:true}),row.id]);
-    console.error("Scan unavailable for",row.id,message);
+    const attempts=Number(row.scan_report?.attempts||0)+1;
+    const terminal=attempts>=5;
+    const retryAfter=new Date(Date.now()+Math.min(300,15*Math.pow(2,attempts-1))*1000).toISOString();
+    await pool.query(
+      "UPDATE app_versions SET scan_status=$1,review_status='quarantined',scan_report=scan_report || $2::jsonb WHERE id=$3",
+      [terminal?"unavailable":"queued",JSON.stringify({error:message,attempts,retryAfter,requiresManualReview:true}),row.id]
+    );
+    console.error("Scan unavailable for",row.id,"attempt",attempts,message);
   }finally{await fsp.unlink(temp).catch(()=>{});}
 }
 async function main(){
@@ -91,7 +97,7 @@ async function main(){
   for(;;){
     try{
       await pool.query("UPDATE app_versions SET scan_status='queued',scan_report=scan_report || jsonb_build_object('requeuedAt',now()) WHERE scan_status='processing' AND (scan_report->>'startedAt')::timestamptz < now() - interval '20 minutes'");
-      const result=await pool.query("WITH next_job AS (SELECT id FROM app_versions WHERE review_status='quarantined' AND scan_status='queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) UPDATE app_versions v SET scan_status='processing',scan_report=jsonb_build_object('startedAt',now()) FROM next_job WHERE v.id=next_job.id RETURNING v.id,v.object_key");
+      const result=await pool.query("WITH next_job AS (SELECT id FROM app_versions WHERE review_status='quarantined' AND scan_status='queued' AND (scan_report->>'retryAfter' IS NULL OR (scan_report->>'retryAfter')::timestamptz <= now()) ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED) UPDATE app_versions v SET scan_status='processing',scan_report=scan_report || jsonb_build_object('startedAt',now()) FROM next_job WHERE v.id=next_job.id RETURNING v.id,v.object_key,v.scan_report");
       if(result.rowCount)await processOne(result.rows[0]);else await sleep(5000);
     }catch(err){console.error("Worker loop error:",err.message);await sleep(8000);}
   }
