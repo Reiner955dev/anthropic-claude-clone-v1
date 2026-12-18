@@ -187,6 +187,18 @@ app.get("/api/admin/uploads", requireUser, requireAdmin, async (req, res, next) 
     res.json({ uploads: result.rows, canReview: req.session.user.role === "admin" });
   } catch (err) { next(err); }
 });
+app.post("/api/admin/uploads/:id/retry", requireUser, requireAdminOnly, csrf, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "UPDATE app_versions SET scan_status='queued',scan_report=scan_report - 'retryAfter' - 'startedAt' || jsonb_build_object('manualRetryAt',now(),'attempts',0) WHERE id=$1 AND scan_status='unavailable' AND review_status='quarantined' RETURNING id,scan_status,review_status",
+      [req.params.id]
+    );
+    if (!result.rowCount) return res.status(409).json({ error: "Only unavailable quarantined scans can be retried" });
+    await pool.query("INSERT INTO audit_log(actor_id,action,target_type,target_id) VALUES($1,'scan_retry_requested','app_version',$2)", [req.session.user.id, req.params.id]);
+    res.status(202).json({ version: result.rows[0] });
+  } catch (err) { next(err); }
+});
+
 app.patch("/api/admin/uploads/:id/review", requireUser, requireAdminOnly, csrf, async (req, res, next) => {
   try {
     const input = z.object({ decision: z.enum(["approved", "rejected"]), note: z.string().max(500).optional().default("") }).parse(req.body);
