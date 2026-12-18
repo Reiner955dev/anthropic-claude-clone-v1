@@ -173,6 +173,8 @@ class MainActivity : Activity() {
         renderEmpty("Conecta con tu servidor para ver las aplicaciones disponibles.")
     }
 
+    private fun apiBase(base: String): String = base.trimEnd('/').let { if (it.endsWith("/api")) it else "$it/api" }
+
     private fun loadCatalog() {
         val base = apiInput.text.toString().trim().trimEnd('/')
         if (!base.startsWith("https://")) {
@@ -185,7 +187,7 @@ class MainActivity : Activity() {
         executor.execute {
             var connection: HttpURLConnection? = null
             try {
-                connection = URL("$base/apps").openConnection() as HttpURLConnection
+                connection = URL("${apiBase(base)}/apps").openConnection() as HttpURLConnection
                 connection.connectTimeout = 15000
                 connection.readTimeout = 20000
                 connection.setRequestProperty("Accept", "application/json")
@@ -278,7 +280,7 @@ class MainActivity : Activity() {
         executor.execute {
             var connection: HttpURLConnection? = null
             try {
-                connection = URL("$base/apps/" + Uri.encode(versionId) + "/download").openConnection() as HttpURLConnection
+                connection = URL("${apiBase(base)}/apps/" + Uri.encode(versionId) + "/download").openConnection() as HttpURLConnection
                 connection.requestMethod = "GET"
                 connection.connectTimeout = 15000
                 connection.readTimeout = 20000
