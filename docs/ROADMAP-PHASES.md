@@ -7,7 +7,7 @@
 | 3 | OrbitGo | Registro/login, hash de contraseña, sesiones PostgreSQL, CSRF | Backend y cliente web inicial |
 | 4 | Orbit Admin | Rol de publicador, carga APK limitada, cuarentena, revisión | Backend y formulario inicial |
 | 5 | Orbit Shield | SHA-256, validación de contenedor ZIP, ClamAV, worker separado, revisión humana | Worker inicial; no certifica que un APK sea seguro |
-| 6 | Orbit Android | Descarga HTTPS, verificación SHA-256, entrega al instalador Android, CI y pruebas | Cliente Android inicial; requiere build y pruebas en dispositivo |
+| 6 | Orbit Android | Descarga HTTPS, verificación SHA-256, entrega al instalador Android, CI y pruebas | Cliente Android inicial; requiere build, pruebas en dispositivo y conexión directa con el catálogo |
 
 ## Antes de producción
 
