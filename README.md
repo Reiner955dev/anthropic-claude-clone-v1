@@ -4,7 +4,7 @@ Tienda Android en desarrollo: catálogo, fichas de aplicaciones, panel de public
 
 ## Estado actual
 
-El roadmap de seis fases está en `docs/ROADMAP-PHASES.md`. La rama `orbit-store` contiene la interfaz, el primer backend, el worker de cuarentena y un cliente Android inicial.
+El roadmap de seis fases está en `docs/ROADMAP-PHASES.md`. La vista previa de GitHub Pages requiere activar **Settings → Pages → Build and deployment → GitHub Actions** y ejecutar manualmente el workflow `Deploy Orbit Store preview`. La rama `orbit-store` contiene la interfaz, el primer backend, el worker de cuarentena y un cliente Android inicial.
 
 Esta rama contiene la primera base de interfaz web responsive y PWA:
 - Navegación por Inicio, Aplicaciones, Juegos, Actualizaciones y Biblioteca.
