@@ -175,7 +175,7 @@ app.get("/api/admin/uploads", requireUser, requireAdmin, async (req, res, next) 
   try {
     const query = req.session.user.role === "admin" ? "SELECT v.id,v.version_name,v.version_code,v.file_name,v.file_size,v.sha256,v.scan_status,v.review_status,v.scan_report,v.created_at,a.title,a.package_name FROM app_versions v JOIN apps a ON a.id=v.app_id ORDER BY v.created_at DESC LIMIT 100" : "SELECT v.id,v.version_name,v.version_code,v.file_name,v.file_size,v.sha256,v.scan_status,v.review_status,v.scan_report,v.created_at,a.title,a.package_name FROM app_versions v JOIN apps a ON a.id=v.app_id WHERE a.owner_id=$1 ORDER BY v.created_at DESC LIMIT 100";
     const result = await pool.query(query, req.session.user.role === "admin" ? [] : [req.session.user.id]);
-    res.json({ uploads: result.rows });
+    res.json({ uploads: result.rows, canReview: req.session.user.role === "admin" });
   } catch (err) { next(err); }
 });
 app.patch("/api/admin/uploads/:id/review", requireUser, requireAdminOnly, csrf, async (req, res, next) => {
