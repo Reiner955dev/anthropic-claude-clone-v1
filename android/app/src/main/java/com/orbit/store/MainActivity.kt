@@ -15,18 +15,24 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.FileProvider
+import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
-import androidx.core.content.FileProvider
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private lateinit var urlInput: EditText
-    private lateinit var hashInput: EditText
+    private lateinit var apiInput: EditText
+    private lateinit var versionInput: EditText
     private lateinit var status: TextView
     private lateinit var installButton: Button
     private var activeDownloadId = -1L
     private var downloadedApk: File? = null
+    private var expectedSha256: String? = null
+    private val executor = Executors.newSingleThreadExecutor()
 
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -55,14 +61,20 @@ class MainActivity : Activity() {
             text = "Descarga verificada"; textSize = 27f; setTextColor(0xFF17213A.toInt()); setPadding(0,12,0,8)
         })
         root.addView(TextView(this).apply {
-            text = "Introduce el enlace HTTPS de un APK y el SHA-256 publicado por Orbit Store. Android siempre pedirá confirmar la instalación."
+            text = "Conecta con Orbit Cloud usando la URL de la API y el ID de una versión publicada. Se verifica SHA-256 antes de abrir el instalador oficial."
             textSize = 14f; setTextColor(0xFF5E6A82.toInt())
         })
-        urlInput = field("URL HTTPS del APK")
-        hashInput = field("SHA-256 esperado (64 caracteres)")
-        root.addView(urlInput); root.addView(hashInput)
-        root.addView(Button(this).apply { text = "Descargar y verificar"; setOnClickListener { startVerifiedDownload() } }, matchWidth())
-        status = TextView(this).apply { text = "Estado: esperando un enlace."; textSize = 13f; setTextColor(0xFF42506A.toInt()); setPadding(0,20,0,12) }
+        apiInput = field("API HTTPS, por ejemplo https://tu-dominio/api")
+        versionInput = field("ID de versión de Orbit Store")
+        root.addView(apiInput); root.addView(versionInput)
+        root.addView(Button(this).apply {
+            text = "Consultar versión, descargar y verificar"
+            setOnClickListener { fetchVersionAndDownload() }
+        }, matchWidth())
+        status = TextView(this).apply {
+            text = "Estado: esperando una versión."
+            textSize = 13f; setTextColor(0xFF42506A.toInt()); setPadding(0,20,0,12)
+        }
         root.addView(status)
         installButton = Button(this).apply {
             text = "Abrir instalador de Android"; isEnabled = false
@@ -77,12 +89,43 @@ class MainActivity : Activity() {
     }
     private fun matchWidth() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin=14 }
 
-    private fun startVerifiedDownload() {
-        val url=urlInput.text.toString().trim()
-        val expected=hashInput.text.toString().trim().lowercase(Locale.US)
-        if(!url.startsWith("https://")) { status.text="Solo se permiten enlaces HTTPS."; return }
-        if(!expected.matches(Regex("^[a-f0-9]{64}$"))) { status.text="Introduce un SHA-256 válido de 64 caracteres."; return }
-        val fileName="orbit-${System.currentTimeMillis()}.apk"
+    private fun fetchVersionAndDownload() {
+        val base=apiInput.text.toString().trim().trimEnd('/')
+        val versionId=versionInput.text.toString().trim()
+        if(!base.startsWith("https://")) { status.text="La API debe usar HTTPS."; return }
+        if(versionId.isBlank()) { status.text="Introduce el ID de versión."; return }
+        installButton.isEnabled=false
+        status.text="Consultando Orbit Cloud..."
+        executor.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                connection=URL(base+"/apps/"+Uri.encode(versionId)+"/download").openConnection() as HttpURLConnection
+                connection.requestMethod="GET"
+                connection.connectTimeout=15000
+                connection.readTimeout=20000
+                connection.setRequestProperty("Accept","application/json")
+                val code=connection.responseCode
+                val body=(if(code in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() } ?: ""
+                if(code !in 200..299) throw IllegalStateException("Orbit Cloud respondió HTTP $code")
+                val data=JSONObject(body)
+                val url=data.getString("url")
+                val hash=data.getString("sha256").lowercase(Locale.US)
+                if(!url.startsWith("https://")) throw IllegalStateException("El enlace firmado no usa HTTPS.")
+                if(!hash.matches(Regex("^[a-f0-9]{64}$"))) throw IllegalStateException("Orbit Cloud devolvió un SHA-256 inválido.")
+                runOnUiThread {
+                    expectedSha256=hash
+                    enqueueDownload(url,data.optString("fileName","orbit-app.apk"))
+                }
+            } catch(error: Exception) {
+                runOnUiThread { status.text="No se pudo obtener la versión: "+(error.message ?: "error de conexión") }
+            } finally { connection?.disconnect() }
+        }
+    }
+
+    private fun enqueueDownload(url:String, suggestedName:String) {
+        val safeName=suggestedName.replace(Regex("[^A-Za-z0-9._-]"),"_").take(80).ifBlank { "orbit-app.apk" }
+        val fileName="orbit-\${System.currentTimeMillis()}-$safeName"
         downloadedApk=File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),fileName)
         val request=DownloadManager.Request(Uri.parse(url))
             .setTitle("Orbit Store")
@@ -93,8 +136,7 @@ class MainActivity : Activity() {
             .setAllowedOverRoaming(false)
             .setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,fileName)
         activeDownloadId=(getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-        installButton.isEnabled=false
-        status.text="Descarga iniciada. Se comprobará SHA-256 antes de abrir el instalador."
+        status.text="Descarga iniciada. Se comprobará SHA-256 antes de permitir la instalación."
     }
 
     private fun verifyCompletedDownload(id:Long) {
@@ -110,8 +152,8 @@ class MainActivity : Activity() {
         val file=downloadedApk
         if(file==null||!file.isFile) { status.text="No se encontró el archivo descargado."; return }
         val actual=sha256(file)
-        val expected=hashInput.text.toString().trim().lowercase(Locale.US)
-        if(!actual.equals(expected,true)) {
+        val expected=expectedSha256
+        if(expected==null||!actual.equals(expected,true)) {
             file.delete(); status.text="La huella no coincide. Archivo descartado; no se instalará."
             installButton.isEnabled=false; return
         }
@@ -136,7 +178,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
             return
         }
-        val uri=FileProvider.getUriForFile(this,"$packageName.fileprovider",file)
+        val uri=FileProvider.getUriForFile(this,"\$packageName.fileprovider",file)
         val intent=Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri,"application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -146,6 +188,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         try { unregisterReceiver(downloadReceiver) } catch (_:IllegalArgumentException) {}
+        executor.shutdownNow()
         super.onDestroy()
     }
 }
