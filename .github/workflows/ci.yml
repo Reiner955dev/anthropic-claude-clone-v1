@@ -5,6 +5,10 @@ on:
   pull_request:
     branches: [orbit-store]
   workflow_dispatch:
+concurrency:
+  group: orbit-store-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
