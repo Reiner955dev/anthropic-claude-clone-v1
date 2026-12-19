@@ -36,19 +36,23 @@ class GameMonitorService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-
         if (monitorJob?.isActive != true) {
             monitorJob = scope.launch {
                 while (isActive) {
-                    val packageName = GameDetector.foregroundPackage(this@GameMonitorService)
-                    val label = packageName?.let {
-                        GameDetector.appLabel(this@GameMonitorService, it)
+                    val app = GameDetector.foregroundApp(this@GameMonitorService)
+                    val status = when {
+                        app == null -> "Esperando un juego o aplicación"
+                        app.isGame -> "Jugando: ${app.label}"
+                        else -> "En uso: ${app.label}"
                     }
-                    val status = label?.let { "En uso: $it" } ?: "Esperando una aplicación"
                     getSystemService(NotificationManager::class.java)
                         .notify(NOTIFICATION_ID, notification(status))
                     getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                        .putString(KEY_CURRENT_APP, label).apply()
+                        .putString(KEY_CURRENT_APP, app?.label)
+                        .putString(KEY_PACKAGE, app?.packageName)
+                        .putBoolean(KEY_IS_GAME, app?.isGame == true)
+                        .putLong(KEY_LAST_UPDATE, System.currentTimeMillis())
+                        .apply()
                     delay(2_000L)
                 }
             }
@@ -72,39 +76,32 @@ class GameMonitorService : Service() {
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Detección de aplicaciones",
-                NotificationManager.IMPORTANCE_LOW
-            )
+            val channel = NotificationChannel(CHANNEL_ID, "Detección de juegos",
+                NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Estado del detector GamePresence"
+            }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
 
     private fun notification(text: String): Notification {
-        val stopIntent = Intent(this, GameMonitorService::class.java).setAction(ACTION_STOP)
-        val stopPendingIntent = PendingIntent.getService(
-            this, 1, stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }
-        return builder.setContentTitle("GamePresence")
-            .setContentText(text)
+        val stopPendingIntent = PendingIntent.getService(this, 1,
+            Intent(this, GameMonitorService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val openPendingIntent = PendingIntent.getActivity(this, 2,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
+            else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this)
+            }
+        return builder.setContentTitle("GamePresence").setContentText(text)
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setOngoing(true)
-            .addAction(
-                Notification.Action.Builder(
-                    android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause),
-                    "Detener",
-                    stopPendingIntent
-                ).build()
-            )
-            .build()
+            .setContentIntent(openPendingIntent).setOngoing(true).setOnlyAlertOnce(true)
+            .addAction(Notification.Action.Builder(
+                android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause),
+                "Detener", stopPendingIntent).build()).build()
     }
 
     companion object {
@@ -113,9 +110,11 @@ class GameMonitorService : Service() {
         const val PREFS = "gamepresence_state"
         const val KEY_RUNNING = "monitor_running"
         const val KEY_CURRENT_APP = "current_app"
+        const val KEY_PACKAGE = "current_package"
+        const val KEY_IS_GAME = "current_is_game"
+        const val KEY_LAST_UPDATE = "last_update"
         const val ACTION_STOP = "dev.reiner955.gamepresence.STOP"
-        fun isRunning(context: Context): Boolean =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getBoolean(KEY_RUNNING, false)
+        fun isRunning(context: Context) = context.getSharedPreferences(PREFS,
+            Context.MODE_PRIVATE).getBoolean(KEY_RUNNING, false)
     }
 }
