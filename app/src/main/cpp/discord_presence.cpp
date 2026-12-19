@@ -40,7 +40,7 @@ void start_callback_pump() {
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_dev_reiner955_gamepresence_DiscordNativeBridge_nativeInitialize(
-    JNIEnv* env, jclass, jstring application_id) {
+    JNIEnv* env, jobject, jstring application_id) {
     const std::string id = from_java(env, application_id);
     if (id.size() < 17 || id.size() > 20) return JNI_FALSE;
 
@@ -66,7 +66,7 @@ Java_dev_reiner955_gamepresence_DiscordNativeBridge_nativeInitialize(
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_dev_reiner955_gamepresence_DiscordNativeBridge_nativeUpdatePresence(
-    JNIEnv* env, jclass, jstring game_name) {
+    JNIEnv* env, jobject, jstring game_name) {
     const std::string title = from_java(env, game_name);
     if (title.empty()) return JNI_FALSE;
 
