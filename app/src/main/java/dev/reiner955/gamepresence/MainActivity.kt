@@ -164,7 +164,13 @@ private fun GamePresenceScreen(
     var showGamePrompt by remember { mutableStateOf(false) }
 
     var applicationId by remember {
-        mutableStateOf(prefs.getString(DiscordSetup.KEY_APPLICATION_ID, "").orEmpty())
+        val savedId = prefs.getString(DiscordSetup.KEY_APPLICATION_ID, null)
+        if (savedId == null) {
+            prefs.edit()
+                .putString(DiscordSetup.KEY_APPLICATION_ID, DiscordSetup.DEFAULT_APPLICATION_ID)
+                .apply()
+        }
+        mutableStateOf(savedId ?: DiscordSetup.DEFAULT_APPLICATION_ID)
     }
     var applicationIdError by remember { mutableStateOf(false) }
     var discordInstalled by remember { mutableStateOf(DiscordSetup.isInstalled(context)) }
