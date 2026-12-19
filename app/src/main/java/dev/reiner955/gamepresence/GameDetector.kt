@@ -35,21 +35,21 @@ object GameDetector {
                 val event = UsageEvents.Event()
                 var known = lastKnownPackage
                 while (events.hasNextEvent()) {
-                events.getNextEvent(event)
-                val pkg = event.packageName ?: continue
-                val resumed = if (Build.VERSION.SDK_INT >= 29)
-                    event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
-                else {
-                    @Suppress("DEPRECATION")
-                    event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
-                }
-                val paused = if (Build.VERSION.SDK_INT >= 29)
-                    event.eventType == UsageEvents.Event.ACTIVITY_PAUSED ||
-                        event.eventType == UsageEvents.Event.ACTIVITY_STOPPED
-                else {
-                    @Suppress("DEPRECATION")
-                    event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND
-                }
+                    events.getNextEvent(event)
+                    val pkg = event.packageName ?: continue
+                    val resumed = if (Build.VERSION.SDK_INT >= 29)
+                        event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+                    else {
+                        @Suppress("DEPRECATION")
+                        event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+                    }
+                    val paused = if (Build.VERSION.SDK_INT >= 29)
+                        event.eventType == UsageEvents.Event.ACTIVITY_PAUSED ||
+                            event.eventType == UsageEvents.Event.ACTIVITY_STOPPED
+                    else {
+                        @Suppress("DEPRECATION")
+                        event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND
+                    }
                     if (resumed) known = pkg
                     if (paused && known == pkg) known = null
                 }
