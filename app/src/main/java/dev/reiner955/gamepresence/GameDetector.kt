@@ -3,6 +3,7 @@ package dev.reiner955.gamepresence
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.app.usage.UsageStats
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
@@ -31,12 +32,17 @@ object GameDetector {
         return try {
             val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val end = System.currentTimeMillis()
-            val start = end - 30_000L
+            // A 30-second window loses the RESUMED event when a game stays open
+            // longer than 30 seconds. Reconstruct the foreground app from a
+            // full-day event window instead.
+            val start = end - 24L * 60L * 60L * 1_000L
             val events = manager.queryEvents(start, end)
             var foregroundPackage: String? = null
+            var sawEvents = false
             val event = UsageEvents.Event()
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
+                sawEvents = true
                 val pkg = event.packageName ?: continue
                 val resumed = if (Build.VERSION.SDK_INT >= 29) {
                     event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
@@ -56,7 +62,17 @@ object GameDetector {
                 if (paused && foregroundPackage == pkg) foregroundPackage = null
             }
 
-            val pkg = foregroundPackage ?: return null
+            // Some OEM builds return an empty event stream. In that case only,
+            // use very recent usage stats as a guarded fallback.
+            val pkg = foregroundPackage ?: if (!sawEvents) {
+                manager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, end - 120_000L, end)
+                    .orEmpty()
+                    .asSequence()
+                    .filter { it.lastTimeUsed >= end - 120_000L }
+                    .maxByOrNull(UsageStats::getLastTimeUsed)
+                    ?.packageName
+            } else null
+            ?: return null
             if (pkg == context.packageName ||
                 pkg.startsWith("com.android.systemui") ||
                 pkg.startsWith("com.android.launcher") ||
