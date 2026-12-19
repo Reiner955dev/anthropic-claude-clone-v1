@@ -2,24 +2,30 @@ package dev.reiner955.gamepresence
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -29,10 +35,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+        }
         lastKnownUsagePermission = GameDetector.hasUsageAccess(this)
+
         if (Build.VERSION.SDK_INT >= 33) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+
         setContent {
             var usageGranted by remember { mutableStateOf(GameDetector.hasUsageAccess(this)) }
             GamePresenceScreen(
@@ -45,14 +60,36 @@ class MainActivity : ComponentActivity() {
                         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
                     }
                 },
-                onStop = { stopService(Intent(this, GameMonitorService::class.java)) }
+                onStop = { stopService(Intent(this, GameMonitorService::class.java)) },
+                onOpenDiscord = {
+                    val launchIntent = packageManager.getLaunchIntentForPackage(DiscordSetup.DISCORD_PACKAGE)
+                    if (launchIntent != null) {
+                        startActivity(launchIntent)
+                        true
+                    } else {
+                        startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://play.google.com/store/apps/details?id=\${DiscordSetup.DISCORD_PACKAGE}")
+                            )
+                        )
+                        false
+                    }
+                },
+                onOpenDeveloperPortal = {
+                    startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://discord.com/developers/applications")
+                        )
+                    )
+                }
             )
         }
     }
 
     override fun onResume() {
         super.onResume()
-        // The permission card refreshes when the user returns from Android Settings.
         window.decorView.post {
             if (!isFinishing) recreateIfPermissionChanged()
         }
@@ -75,89 +112,187 @@ private fun GamePresenceScreen(
     onGrantUsage: () -> Unit,
     onRefresh: () -> Unit,
     onStart: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    onOpenDiscord: () -> Boolean,
+    onOpenDeveloperPortal: () -> Unit
 ) {
-    var enabled by remember { mutableStateOf(false) }
-    var currentApp by remember { mutableStateOf("Todavía no hay actividad detectada") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember {
+        context.getSharedPreferences(GameMonitorService.PREFS, android.content.Context.MODE_PRIVATE)
+    }
+    val installedGameCount = remember { GameDetector.installedGameCount(context) }
+
+    var enabled by remember { mutableStateOf(GameMonitorService.isRunning(context)) }
+    var currentApp by remember { mutableStateOf("Abre un juego para detectarlo") }
     var currentPackage by remember { mutableStateOf("") }
     var currentIsGame by remember { mutableStateOf(false) }
-    var gamesOnly by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val installedGameCount = remember { GameDetector.installedGameCount(context) }
+    var gamesOnly by remember {
+        mutableStateOf(prefs.getBoolean(GameMonitorService.KEY_GAMES_ONLY, false))
+    }
+    var selectedGameName by remember {
+        mutableStateOf(prefs.getString(GameMonitorService.KEY_SELECTED_GAME_NAME, "").orEmpty())
+    }
+    var selectedGamePackage by remember {
+        mutableStateOf(prefs.getString(GameMonitorService.KEY_SELECTED_GAME_PACKAGE, "").orEmpty())
+    }
+
+    var pendingGameName by remember { mutableStateOf("") }
+    var pendingGamePackage by remember { mutableStateOf("") }
+    var promptedPackage by remember { mutableStateOf("") }
+    var showGamePrompt by remember { mutableStateOf(false) }
+
+    var applicationId by remember {
+        mutableStateOf(prefs.getString(DiscordSetup.KEY_APPLICATION_ID, "").orEmpty())
+    }
+    var applicationIdError by remember { mutableStateOf(false) }
+    var discordInstalled by remember { mutableStateOf(DiscordSetup.isInstalled(context)) }
+    var discordActionMessage by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         while (true) {
             enabled = GameMonitorService.isRunning(context)
-            val prefs = context.getSharedPreferences(GameMonitorService.PREFS, android.content.Context.MODE_PRIVATE)
             currentApp = prefs.getString(GameMonitorService.KEY_CURRENT_APP, null)
-                ?: "No se detecta una aplicación en primer plano"
-            currentPackage = prefs.getString(GameMonitorService.KEY_PACKAGE, null) ?: ""
+                ?: "Abre un juego para detectarlo"
+            currentPackage = prefs.getString(GameMonitorService.KEY_PACKAGE, null).orEmpty()
             currentIsGame = prefs.getBoolean(GameMonitorService.KEY_IS_GAME, false)
             gamesOnly = prefs.getBoolean(GameMonitorService.KEY_GAMES_ONLY, false)
+            selectedGameName = prefs.getString(GameMonitorService.KEY_SELECTED_GAME_NAME, "").orEmpty()
+            selectedGamePackage = prefs.getString(GameMonitorService.KEY_SELECTED_GAME_PACKAGE, "").orEmpty()
+            discordInstalled = DiscordSetup.isInstalled(context)
             delay(1_000L)
         }
     }
 
-    val bg = Color(0xFF090D18)
-    val panel = Color(0xFF151D30)
-    val accent = Color(0xFF8B7CFF)
+    LaunchedEffect(currentPackage, currentIsGame, enabled, selectedGamePackage) {
+        when {
+            !enabled -> {
+                showGamePrompt = false
+                promptedPackage = ""
+            }
+            currentPackage.isBlank() -> {
+                showGamePrompt = false
+                promptedPackage = ""
+            }
+            !currentIsGame -> {
+                showGamePrompt = false
+                promptedPackage = currentPackage
+            }
+            currentPackage != selectedGamePackage && currentPackage != promptedPackage -> {
+                pendingGameName = currentApp
+                pendingGamePackage = currentPackage
+                promptedPackage = currentPackage
+                showGamePrompt = true
+            }
+        }
+    }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = bg, surface = panel)) {
-        Surface(Modifier.fillMaxSize(), color = bg) {
+    val rejectPendingGame = {
+        prefs.edit()
+            .remove(GameMonitorService.KEY_SELECTED_GAME_NAME)
+            .remove(GameMonitorService.KEY_SELECTED_GAME_PACKAGE)
+            .apply()
+        selectedGameName = ""
+        selectedGamePackage = ""
+        showGamePrompt = false
+    }
+
+    val background = Color(0xFF090D18)
+    val panel = Color(0xFF151D30)
+    val panelRaised = Color(0xFF1B2640)
+    val accent = Color(0xFF8B7CFF)
+    val muted = Color(0xFF9CA9C5)
+    val success = Color(0xFF65D7AA)
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = accent,
+            background = background,
+            surface = panel,
+            onSurface = Color.White
+        )
+    ) {
+        Surface(Modifier.fillMaxSize(), color = background) {
             Column(
-                Modifier.fillMaxSize().padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Gamepad, null, tint = accent, modifier = Modifier.size(34.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(15.dp),
+                        color = accent.copy(alpha = 0.16f)
+                    ) {
+                        Icon(
+                            Icons.Default.Gamepad,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.padding(10.dp).size(30.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
                         Text(
                             "GamePresence",
+                            color = Color.White,
                             style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Detecta la aplicación que estás usando",
-                            color = Color.LightGray,
+                            "Tu actividad, bajo tu control",
+                            color = muted,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (enabled) success.copy(alpha = 0.15f) else panelRaised
+                    ) {
+                        Text(
+                            if (enabled) "ACTIVO" else "PAUSADO",
+                            color = if (enabled) success else muted,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                        )
+                    }
                 }
 
                 Card(
                     colors = CardDefaults.cardColors(containerColor = panel),
                     shape = RoundedCornerShape(22.dp)
                 ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Default.Shield,
-                                null,
-                                tint = if (usageGranted) Color(0xFF57D6A0) else Color(0xFFFFC46B)
-                            )
-                            Spacer(Modifier.width(8.dp))
+                        Icon(
+                            Icons.Default.Shield,
+                            contentDescription = null,
+                            tint = if (usageGranted) success else Color(0xFFFFC46B),
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
                             Text(
-                                if (usageGranted) "Acceso de uso concedido" else "Falta conceder el permiso",
+                                if (usageGranted) "Permiso de uso concedido" else "Permiso pendiente",
                                 color = Color.White,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            Text(
+                                if (usageGranted) "La detección se procesa en este teléfono."
+                                else "Android necesita que lo habilites desde Ajustes.",
+                                color = muted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
-                        Text(
-                            "Android solicita este permiso desde Ajustes. La detección se procesa localmente.",
-                            color = Color.LightGray
-                        )
                         if (!usageGranted) {
-                            Button(onClick = onGrantUsage, modifier = Modifier.fillMaxWidth()) {
-                                Text("Conceder acceso de uso")
-                            }
-                            OutlinedButton(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) {
-                                Text("Ya concedí el permiso · actualizar")
-                            }
+                            TextButton(onClick = onGrantUsage) { Text("Abrir") }
                         }
                     }
                 }
@@ -167,91 +302,288 @@ private fun GamePresenceScreen(
                     shape = RoundedCornerShape(22.dp)
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Text("APLICACIÓN DETECTADA", color = Color(0xFF9CA9C5), style = MaterialTheme.typography.labelMedium)
                         Text(
-                            if (enabled) currentApp else "Detector apagado",
+                            "JUEGO EN PRIMER PLANO",
+                            color = muted,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (enabled) currentApp else "El detector está apagado",
                             color = Color.White,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
-                        if (enabled && currentPackage.isNotBlank()) {
-                            Text(if (currentIsGame) "Juego reconocido" else "Aplicación reconocida",
-                                color = if (currentIsGame) Color(0xFF8EDFC0) else Color(0xFFFFD18A),
-                                style = MaterialTheme.typography.labelMedium)
-                            Text(currentPackage, color = Color(0xFF9CA9C5),
-                                style = MaterialTheme.typography.labelSmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (enabled && currentIsGame) success.copy(alpha = 0.14f)
+                                else panelRaised
+                            ) {
+                                Text(
+                                    when {
+                                        !enabled -> "En espera"
+                                        currentPackage.isBlank() -> "Abre un juego"
+                                        currentIsGame -> "Juego reconocido"
+                                        else -> "Aplicación detectada"
+                                    },
+                                    color = if (enabled && currentIsGame) success else muted,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                            if (currentPackage.isNotBlank()) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    currentPackage,
+                                    color = muted,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                            }
                         }
-                        Text("La actividad se actualiza automáticamente cada dos segundos.",
-                            color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "La detección se actualiza cada dos segundos. GamePresence no se muestra a sí mismo como juego.",
+                            color = muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
 
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Button(
+                    onClick = {
+                        if (enabled) onStop() else onStart()
+                    },
+                    enabled = usageGranted,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(18.dp)
                 ) {
-                    Button(
-                        onClick = { if (enabled) onStop() else onStart() },
-                        enabled = usageGranted,
-                        modifier = Modifier.weight(1f).height(52.dp)
+                    Text(
+                        if (enabled) "Desactivar detector" else "Activar detector",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = panel),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(if (enabled) "Desactivar detector" else "Activar detector")
-                    }
-                    Icon(Icons.Default.Tune, null, tint = accent, modifier = Modifier.size(26.dp))
-                }
-
-                Card(colors = CardDefaults.cardColors(containerColor = panel),
-                    shape = RoundedCornerShape(16.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Detectar solo juegos", color = Color.White,
-                                fontWeight = FontWeight.SemiBold)
-                            Text("Ignora las aplicaciones que Android no clasifique como juegos.",
-                                color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Detectar solo juegos",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "Ignora apps que Android no clasifique como juegos.",
+                                color = muted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
-                        Switch(checked = gamesOnly, onCheckedChange = { selected ->
-                            context.getSharedPreferences(GameMonitorService.PREFS,
-                                android.content.Context.MODE_PRIVATE).edit()
-                                .putBoolean(GameMonitorService.KEY_GAMES_ONLY, selected).apply()
-                            gamesOnly = selected
-                        })
+                        Switch(
+                            checked = gamesOnly,
+                            onCheckedChange = { selected ->
+                                prefs.edit().putBoolean(GameMonitorService.KEY_GAMES_ONLY, selected).apply()
+                                gamesOnly = selected
+                            }
+                        )
                     }
                 }
 
-                Text("$installedGameCount juegos identificados en el dispositivo",
-                    color = Color(0xFF9CA9C5), style = MaterialTheme.typography.labelMedium)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = panel),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Juego seleccionado",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "$installedGameCount detectados",
+                                color = muted,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        if (selectedGameName.isNotBlank()) {
+                            Text(
+                                selectedGameName,
+                                color = accent,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(selectedGamePackage, color = muted, style = MaterialTheme.typography.labelSmall)
+                            TextButton(
+                                onClick = {
+                                    prefs.edit()
+                                        .remove(GameMonitorService.KEY_SELECTED_GAME_NAME)
+                                        .remove(GameMonitorService.KEY_SELECTED_GAME_PACKAGE)
+                                        .apply()
+                                    selectedGameName = ""
+                                    selectedGamePackage = ""
+                                }
+                            ) { Text("Dejar de mostrar este juego") }
+                        } else {
+                            Text(
+                                "Todavía no has elegido un juego. Cuando detectemos uno, podrás aceptar o cancelar.",
+                                color = muted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
 
                 Card(
                     colors = CardDefaults.cardColors(containerColor = panel),
                     shape = RoundedCornerShape(22.dp)
                 ) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Discord Rich Presence", color = Color.White, fontWeight = FontWeight.Bold)
+                    Column(
+                        Modifier.fillMaxWidth().padding(17.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.Gamepad,
+                                contentDescription = null,
+                                tint = Color(0xFF9BA8FF),
+                                modifier = Modifier.size(27.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "Conexión con Discord",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    if (discordInstalled) "Aplicación detectada" else "Discord no está instalado",
+                                    color = if (discordInstalled) success else Color(0xFFFFC46B),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
                         Text(
-                            "Esta versión detecta actividad en Android. Para publicar Rich Presence real se necesitará un pequeño companion en PC conectado a Discord de escritorio.",
-                            color = Color.LightGray,
+                            "En Android, Discord Social SDK 1.10+ permite Rich Presence directo si Discord está instalado y tu sesión está iniciada.",
+                            color = muted,
                             style = MaterialTheme.typography.bodySmall
                         )
+                        OutlinedTextField(
+                            value = applicationId,
+                            onValueChange = {
+                                applicationId = it.filter(Char::isDigit).take(20)
+                                applicationIdError = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("ID público de tu aplicación Discord") },
+                            placeholder = { Text("Ej. 123456789012345678") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            isError = applicationIdError,
+                            supportingText = {
+                                Text(
+                                    if (applicationIdError) "Introduce un ID numérico de 17 a 20 dígitos."
+                                    else "No introduzcas contraseñas, tokens ni códigos de acceso."
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val valid = DiscordSetup.isValidApplicationId(applicationId)
+                                    applicationIdError = !valid
+                                    if (valid) {
+                                        prefs.edit().putString(DiscordSetup.KEY_APPLICATION_ID, applicationId).apply()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Guardar ID") }
+                            Button(
+                                onClick = {
+                                    discordActionMessage = if (onOpenDiscord()) {
+                                        "Discord se abrió. Comprueba que tu cuenta esté iniciada."
+                                    } else {
+                                        "Discord no estaba instalado; se abrió su página oficial."
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Abrir Discord") }
+                        }
+                        OutlinedButton(
+                            onClick = onOpenDeveloperPortal,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Crear / consultar aplicación en Discord Developer Portal") }
+                        if (discordActionMessage.isNotBlank()) {
+                            Text(discordActionMessage, color = muted, style = MaterialTheme.typography.bodySmall)
+                        }
                         Text(
-                            "No usa tokens personales ni métodos privados.",
-                            color = Color(0xFF8EDFC0),
-                            style = MaterialTheme.typography.labelMedium
+                            "Preparación de conexión: el ID se guarda localmente. La publicación real se activará al integrar el AAR oficial de Discord; esta versión todavía no envía presencia.",
+                            color = Color(0xFFFFD18A),
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
 
-                Spacer(Modifier.weight(1f))
                 Text(
-                    "GamePresence · versión 0.2 · detección local",
+                    "GamePresence 0.3.0 · actividad local · controlada por ti",
                     color = Color(0xFF7E8AA5),
-                    style = MaterialTheme.typography.labelSmall
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
                 )
             }
         }
+    }
+
+    if (showGamePrompt && pendingGameName.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { rejectPendingGame() },
+            title = {
+                Text("¿Quieres mostrar este juego en Discord?")
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        pendingGameName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text("GamePresence detectó este juego. Puedes aceptar para seleccionarlo o cancelar para no mostrarlo.")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        prefs.edit()
+                            .putString(GameMonitorService.KEY_SELECTED_GAME_NAME, pendingGameName)
+                            .putString(GameMonitorService.KEY_SELECTED_GAME_PACKAGE, pendingGamePackage)
+                            .apply()
+                        selectedGameName = pendingGameName
+                        selectedGamePackage = pendingGamePackage
+                        showGamePrompt = false
+                    }
+                ) { Text("Aceptar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { rejectPendingGame() }) { Text("Cancelar") }
+            },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = panel
+        )
     }
 }
