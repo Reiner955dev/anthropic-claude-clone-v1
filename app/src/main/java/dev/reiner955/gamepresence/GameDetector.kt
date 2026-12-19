@@ -33,11 +33,10 @@ object GameDetector {
             val start = end - 24L * 60L * 60L * 1_000L
             val events = manager.queryEvents(start, end)
             var foregroundPackage: String? = null
-            var sawEvents = false
+            var sawLifecycleEvents = false
             val event = UsageEvents.Event()
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
-                sawEvents = true
                 val pkg = event.packageName ?: continue
                 val resumed = if (Build.VERSION.SDK_INT >= 29) {
                     event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
@@ -52,15 +51,16 @@ object GameDetector {
                     @Suppress("DEPRECATION")
                     event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND
                 }
+                if (resumed || paused) sawLifecycleEvents = true
 
                 if (resumed) foregroundPackage = pkg
                 if (paused && foregroundPackage == pkg) foregroundPackage = null
             }
 
-            // Some OEM builds return an empty event stream. In that case only,
-            // use very recent usage stats as a guarded fallback.
+            // Some OEM builds return non-empty streams containing only system
+            // events. Fall back when no app lifecycle events were available.
             val pkg = foregroundPackage ?: (
-                if (!sawEvents) {
+                if (!sawLifecycleEvents) {
                     manager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, end - 120_000L, end)
                         .orEmpty()
                         .asSequence()
