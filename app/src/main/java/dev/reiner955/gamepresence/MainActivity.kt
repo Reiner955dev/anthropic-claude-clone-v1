@@ -568,6 +568,7 @@ private fun GamePresenceScreen(
                                     applicationIdError = !valid
                                     if (valid) {
                                         prefs.edit().putString(DiscordSetup.KEY_APPLICATION_ID, applicationId).apply()
+                                        discordActionMessage = "ID guardado y formato válido. La cuenta todavía no está verificada: falta integrar el SDK oficial de Discord."
                                     }
                                 },
                                 modifier = Modifier.weight(1f)
@@ -586,7 +587,12 @@ private fun GamePresenceScreen(
                         OutlinedButton(
                             onClick = onOpenDeveloperPortal,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Crear / consultar aplicación en Discord Developer Portal") }
+                        ) { Text("Obtener SDK oficial de Discord") }
+                        Text(
+                            "Se abrirá el Developer Portal. Entra en tu aplicación, abre la sección Discord Social SDK y descarga el paquete Android. GamePresence no puede descargarlo automáticamente desde tu cuenta.",
+                            color = muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         Button(
                             onClick = {
                                 val valid = ApplicationIdValidator.isValid(applicationId)
