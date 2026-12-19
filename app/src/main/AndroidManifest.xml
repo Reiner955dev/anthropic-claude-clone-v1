@@ -15,7 +15,8 @@
 
     <application
         android:allowBackup="false"
-        android:label="GamePresence"\n        android:icon="@mipmap/ic_launcher"
+        android:label="GamePresence"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <activity
