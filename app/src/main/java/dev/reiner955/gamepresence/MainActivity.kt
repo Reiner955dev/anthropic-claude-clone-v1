@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,6 +48,16 @@ class MainActivity : ComponentActivity() {
 private fun GamePresenceScreen(usageGranted: Boolean, onGrantUsage: () -> Unit, onStart: () -> Unit, onStop: () -> Unit, onRefresh: () -> Unit) {
     var enabled by remember { mutableStateOf(false) }
     var currentApp by remember { mutableStateOf("Todavía no se detecta ningún juego") }
+    val context = LocalContext.current
+    LaunchedEffect(usageGranted) {
+        while (true) {
+            currentApp = if (usageGranted) {
+                GameDetector.foregroundPackage(context)?.let { GameDetector.appLabel(context, it) }
+                    ?: "No se detecta una aplicación reciente"
+            } else "Concede el permiso para comenzar"
+            delay(2_500)
+        }
+    }
     val bg = Color(0xFF090D18)
     val panel = Color(0xFF151D30)
     val accent = Color(0xFF8B7CFF)
