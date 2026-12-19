@@ -559,7 +559,7 @@ private fun GamePresenceScreen(
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    val valid = DiscordSetup.isValidApplicationId(applicationId)
+                                    val valid = ApplicationIdValidator.isValid(applicationId)
                                     applicationIdError = !valid
                                     if (valid) {
                                         prefs.edit().putString(DiscordSetup.KEY_APPLICATION_ID, applicationId).apply()
@@ -584,7 +584,7 @@ private fun GamePresenceScreen(
                         ) { Text("Crear / consultar aplicación en Discord Developer Portal") }
                         Button(
                             onClick = {
-                                val valid = DiscordSetup.isValidApplicationId(applicationId)
+                                val valid = ApplicationIdValidator.isValid(applicationId)
                                 applicationIdError = !valid
                                 if (valid) {
                                     prefs.edit().putString(DiscordSetup.KEY_APPLICATION_ID, applicationId).apply()
