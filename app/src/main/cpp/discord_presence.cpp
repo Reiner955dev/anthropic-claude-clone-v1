@@ -8,6 +8,7 @@
 #include <string>
 #include <thread>
 
+#define DISCORDPP_IMPLEMENTATION
 #include "discordpp.h"
 
 namespace {
