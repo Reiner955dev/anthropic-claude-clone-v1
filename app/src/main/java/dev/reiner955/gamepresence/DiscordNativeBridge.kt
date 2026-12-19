@@ -25,9 +25,7 @@ object DiscordNativeBridge {
     fun updatePresence(gameName: String): Boolean =
         nativeLibraryLoaded && runCatching { nativeUpdatePresence(gameName) }.getOrDefault(false)
 
-    @JvmStatic
     private external fun nativeInitialize(applicationId: String): Boolean
 
-    @JvmStatic
     private external fun nativeUpdatePresence(gameName: String): Boolean
 }
