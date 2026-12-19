@@ -196,7 +196,7 @@ private fun GamePresenceScreen(
                 showGamePrompt = false
                 promptedPackage = currentPackage
             }
-            currentPackage != selectedGamePackage && currentPackage != promptedPackage -> {
+            selectedGamePackage != "manual" && currentPackage != selectedGamePackage && currentPackage != promptedPackage -> {
                 pendingGameName = currentApp
                 pendingGamePackage = currentPackage
                 promptedPackage = currentPackage
@@ -484,7 +484,7 @@ private fun GamePresenceScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    if (discordInstalled) "Aplicación detectada" else "Discord no está instalado",
+                                    if (discordInstalled) "Instalado · sesión no verificada" else "Discord no está instalado",
                                     color = if (discordInstalled) success else Color(0xFFFFC46B),
                                     style = MaterialTheme.typography.labelSmall
                                 )
@@ -570,7 +570,7 @@ private fun GamePresenceScreen(
                 }
 
                 Text(
-                    "GamePresence 0.3.0 · actividad local · controlada por ti",
+                    "GamePresence 0.5.0 · actividad controlada por ti",
                     color = Color(0xFF7E8AA5),
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
