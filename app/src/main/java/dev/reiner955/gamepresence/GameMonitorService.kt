@@ -39,7 +39,10 @@ class GameMonitorService : Service() {
         if (monitorJob?.isActive != true) {
             monitorJob = scope.launch {
                 while (isActive) {
-                    val app = GameDetector.foregroundApp(this@GameMonitorService)
+                    val detected = GameDetector.foregroundApp(this@GameMonitorService)
+                    val gamesOnly = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                        .getBoolean(KEY_GAMES_ONLY, false)
+                    val app = detected?.takeIf { !gamesOnly || it.isGame }
                     val status = when {
                         app == null -> "Esperando un juego o aplicación"
                         app.isGame -> "Jugando: ${app.label}"
@@ -113,6 +116,7 @@ class GameMonitorService : Service() {
         const val KEY_PACKAGE = "current_package"
         const val KEY_IS_GAME = "current_is_game"
         const val KEY_LAST_UPDATE = "last_update"
+        const val KEY_GAMES_ONLY = "games_only"
         const val ACTION_STOP = "dev.reiner955.gamepresence.STOP"
         fun isRunning(context: Context) = context.getSharedPreferences(PREFS,
             Context.MODE_PRIVATE).getBoolean(KEY_RUNNING, false)
