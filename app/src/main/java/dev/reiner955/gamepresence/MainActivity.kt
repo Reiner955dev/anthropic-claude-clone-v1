@@ -197,7 +197,7 @@ private fun GamePresenceScreen(
         }
     }
 
-    LaunchedEffect(currentPackage, currentIsGame, enabled, selectedGamePackage) {
+    LaunchedEffect(currentPackage, currentIsGame, enabled, selectedGamePackage, gamesOnly) {
         when {
             !enabled -> {
                 showGamePrompt = false
@@ -207,7 +207,7 @@ private fun GamePresenceScreen(
                 showGamePrompt = false
                 promptedPackage = ""
             }
-            !currentIsGame -> {
+            gamesOnly && !currentIsGame -> {
                 showGamePrompt = false
                 promptedPackage = currentPackage
             }
@@ -411,7 +411,7 @@ private fun GamePresenceScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                "Ignora apps que Android no clasifique como juegos.",
+                                "Muestra aviso si Android no clasifica la app como juego; desactívalo para elegir cualquier app detectada.",
                                 color = muted,
                                 style = MaterialTheme.typography.bodySmall
                             )
