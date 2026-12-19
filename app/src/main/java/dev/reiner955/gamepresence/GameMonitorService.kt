@@ -26,6 +26,12 @@ class GameMonitorService : Service() {
         super.onCreate()
         createChannel()
         startForeground(NOTIFICATION_ID, notification("Preparando detección…"))
+        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(KEY_CURRENT_APP)
+            .remove(KEY_PACKAGE)
+            .putBoolean(KEY_IS_GAME, false)
+            .putLong(KEY_LAST_UPDATE, System.currentTimeMillis())
+            .apply()
         setRunning(true)
     }
 
