@@ -523,7 +523,7 @@ private fun GamePresenceScreen(
                             }
                         }
                         Text(
-                            "Puedes elegir y guardar un juego personalizado aunque Discord esté cerrado. Para publicarlo en tu perfil, Discord debe estar abierto y tu cuenta debe tener sesión iniciada; GamePresence no puede cambiar tu cuenta a online si estás desconectado.",
+                            "Tu cuenta se inicia en la app oficial de Discord, no pegando un token aquí. GamePresence envía la actividad por el canal oficial cuando Discord está instalado y tu sesión está abierta. No puede iniciar sesión por ti ni forzar el estado «En línea».",
                             color = muted,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -535,7 +535,7 @@ private fun GamePresenceScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text("ID público de tu aplicación Discord") },
+                            label = { Text("ID público de la aplicación GamePresence") },
                             placeholder = { Text("Ej. 123456789012345678") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             isError = applicationIdError,
@@ -588,13 +588,16 @@ private fun GamePresenceScreen(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = applicationId.isNotBlank()
-                        ) { Text("Conectar y publicar juego") }
+                            enabled = applicationId.isNotBlank() &&
+                                DiscordNativeBridge.isAvailable &&
+                                selectedGameName.isNotBlank() &&
+                                discordInstalled
+                        ) { Text("Publicar actividad en Discord") }
                         if (discordActionMessage.isNotBlank()) {
                             Text(discordActionMessage, color = muted, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(
-                            if (DiscordNativeBridge.isAvailable) "SDK oficial detectado. El juego se puede preparar sin conexión y se publicará cuando Discord esté abierto con tu sesión iniciada." else "Modo personalizado local disponible. La publicación real está pendiente de incorporar el SDK oficial de Discord; no se mostrará como conectado hasta verificarlo.",
+                            if (DiscordNativeBridge.isAvailable) "SDK oficial detectado. El juego se puede preparar sin conexión y se publicará cuando Discord esté abierto con tu sesión iniciada." else "SDK oficial pendiente: falta añadir el paquete Android de Discord Social SDK. La configuración personalizada se guarda localmente; la publicación permanecerá desactivada hasta integrar y verificar el SDK.",
                             color = Color(0xFFFFD18A),
                             style = MaterialTheme.typography.bodySmall
                         )
