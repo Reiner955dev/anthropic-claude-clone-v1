@@ -24,3 +24,7 @@ No se utilizarán self-bots, tokens de usuario, scraping ni endpoints privados.
 
 ## Seguridad
 El ID de aplicación es público y no es una contraseña. No guardar secretos OAuth ni tokens personales en el APK. Si en el futuro se implementa vinculación de cuenta para funciones adicionales, debe utilizarse el flujo oficial PKCE del Social SDK y el esquema móvil discord-APP_ID:/authorize/callback.
+
+
+## Nota de compilación nativa
+El archivo `discord_presence.cpp` es la única unidad de traducción que define `DISCORDPP_IMPLEMENTATION` antes de incluir `discordpp.h`, como requiere el SDK. No definas esa macro en otros archivos.
