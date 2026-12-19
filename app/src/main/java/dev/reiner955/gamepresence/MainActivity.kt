@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         lastKnownUsagePermission = GameDetector.hasUsageAccess(this)
+        attachDiscordSdkActivity()
 
         if (Build.VERSION.SDK_INT >= 33) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -82,8 +83,27 @@ class MainActivity : ComponentActivity() {
                             Uri.parse("https://discord.com/developers/applications")
                         )
                     )
+                },
+                onConnectDiscord = { appId, gameName ->
+                    when {
+                        !DiscordSetup.isValidApplicationId(appId) -> "Guarda primero un ID público válido de 17 a 20 dígitos."
+                        !DiscordSetup.isInstalled(this) -> "Instala Discord y abre tu cuenta antes de conectar."
+                        gameName.isBlank() -> "Activa el detector y acepta un juego antes de publicar la actividad."
+                        !DiscordNativeBridge.isAvailable -> "La conexión nativa está preparada, pero falta el AAR oficial discord_partner_sdk.aar en app/libs/."
+                        !DiscordNativeBridge.initialize(appId) -> "No se pudo iniciar Discord Social SDK. Comprueba el ID de aplicación."
+                        DiscordNativeBridge.updatePresence(gameName) -> "Solicitud enviada a Discord para mostrar $gameName. Comprueba tu perfil para confirmar que aparece."
+                        else -> "Discord no aceptó la solicitud. Comprueba que tu cuenta tenga sesión iniciada."
+                    }
                 }
             )
+        }
+    }
+
+    private fun attachDiscordSdkActivity() {
+        runCatching {
+            Class.forName("com.discord.socialsdk.DiscordSocialSdkInit")
+                .getMethod("setEngineActivity", android.app.Activity::class.java)
+                .invoke(null, this)
         }
     }
 
@@ -112,7 +132,8 @@ private fun GamePresenceScreen(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpenDiscord: () -> Boolean,
-    onOpenDeveloperPortal: () -> Unit
+    onOpenDeveloperPortal: () -> Unit,
+    onConnectDiscord: (String, String) -> String
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember {
@@ -527,11 +548,25 @@ private fun GamePresenceScreen(
                             onClick = onOpenDeveloperPortal,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Crear / consultar aplicación en Discord Developer Portal") }
+                        Button(
+                            onClick = {
+                                val valid = DiscordSetup.isValidApplicationId(applicationId)
+                                applicationIdError = !valid
+                                if (valid) {
+                                    prefs.edit().putString(DiscordSetup.KEY_APPLICATION_ID, applicationId).apply()
+                                    discordActionMessage = onConnectDiscord(applicationId, selectedGameName)
+                                } else {
+                                    discordActionMessage = "Introduce y guarda el ID público de tu aplicación."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = applicationId.isNotBlank()
+                        ) { Text("Conectar y publicar juego") }
                         if (discordActionMessage.isNotBlank()) {
                             Text(discordActionMessage, color = muted, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(
-                            "Preparación de conexión: el ID se guarda localmente. La publicación real se activará al integrar el AAR oficial de Discord; esta versión todavía no envía presencia.",
+                            if (DiscordNativeBridge.isAvailable) "SDK oficial detectado. La publicación requiere una cuenta con sesión iniciada en Discord." else "SDK oficial pendiente: añade discord_partner_sdk.aar en app/libs/ para activar la publicación real.",
                             color = Color(0xFFFFD18A),
                             style = MaterialTheme.typography.bodySmall
                         )
