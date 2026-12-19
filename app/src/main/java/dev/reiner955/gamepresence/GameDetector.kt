@@ -75,9 +75,9 @@ object GameDetector {
                 pkg == "com.sec.android.app.launcher"
             ) return null
             val info = context.packageManager.getApplicationInfo(pkg, 0)
-            val confirmedGamePackage = context
+            val confirmedGamePackages = context
                 .getSharedPreferences(GameMonitorService.PREFS, Context.MODE_PRIVATE)
-                .getString(GameMonitorService.KEY_SELECTED_GAME_PACKAGE, "")
+                .getStringSet(GameMonitorService.KEY_CONFIRMED_GAME_PACKAGES, emptySet())
                 .orEmpty()
             ForegroundApp(
                 pkg,
@@ -85,7 +85,7 @@ object GameDetector {
                 GameClassifier.isGame(
                     androidClassifiedAsGame = info.category == ApplicationInfo.CATEGORY_GAME,
                     packageName = pkg,
-                    confirmedGamePackage = confirmedGamePackage
+                    confirmedGamePackages = confirmedGamePackages
                 )
             )
         } catch (_: Exception) {
