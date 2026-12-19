@@ -3,7 +3,6 @@ package dev.reiner955.gamepresence
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
-import android.app.usage.UsageStats
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
@@ -22,11 +21,7 @@ object GameDetector {
         ) == AppOpsManager.MODE_ALLOWED
     }
 
-    /**
-     * Rebuild the current foreground package from a short, fresh event window.
-     * Do not reuse a package from yesterday's event history: that was the source
-     * of stale detections when the user was looking at another app.
-     */
+    /** Rebuild the current foreground package from recent Android usage events. */
     fun foregroundApp(context: Context): ForegroundApp? {
         if (!hasUsageAccess(context)) return null
         return try {
@@ -64,15 +59,16 @@ object GameDetector {
 
             // Some OEM builds return an empty event stream. In that case only,
             // use very recent usage stats as a guarded fallback.
-            val pkg = foregroundPackage ?: if (!sawEvents) {
-                manager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, end - 120_000L, end)
-                    .orEmpty()
-                    .asSequence()
-                    .filter { it.lastTimeUsed >= end - 120_000L }
-                    .maxByOrNull(UsageStats::getLastTimeUsed)
-                    ?.packageName
-            } else null
-            ?: return null
+            val pkg = foregroundPackage ?: (
+                if (!sawEvents) {
+                    manager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, end - 120_000L, end)
+                        .orEmpty()
+                        .asSequence()
+                        .filter { it.lastTimeUsed >= end - 120_000L }
+                        .maxByOrNull { it.lastTimeUsed }
+                        ?.packageName
+                } else null
+            ) ?: return null
             if (pkg == context.packageName ||
                 pkg.startsWith("com.android.systemui") ||
                 pkg.startsWith("com.android.launcher") ||
