@@ -81,8 +81,8 @@ private fun GamePresenceScreen(
     var currentApp by remember { mutableStateOf("Todavía no hay actividad detectada") }
     var currentPackage by remember { mutableStateOf("") }
     var currentIsGame by remember { mutableStateOf(false) }
-    val installedGameCount = remember { GameDetector.installedGameCount(androidx.compose.ui.platform.LocalContext.current) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val installedGameCount = remember { GameDetector.installedGameCount(context) }
 
     LaunchedEffect(Unit) {
         while (true) {
