@@ -53,7 +53,6 @@ class MainActivity : ComponentActivity() {
             GamePresenceScreen(
                 usageGranted = usageGranted,
                 onGrantUsage = { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
-                onRefresh = { usageGranted = GameDetector.hasUsageAccess(this) },
                 onStart = {
                     if (GameDetector.hasUsageAccess(this)) {
                         val intent = Intent(this, GameMonitorService::class.java)
@@ -70,7 +69,7 @@ class MainActivity : ComponentActivity() {
                         startActivity(
                             Intent(
                                 Intent.ACTION_VIEW,
-                                Uri.parse("https://play.google.com/store/apps/details?id=\${DiscordSetup.DISCORD_PACKAGE}")
+                                Uri.parse("https://play.google.com/store/apps/details?id=" + DiscordSetup.DISCORD_PACKAGE)
                             )
                         )
                         false
@@ -110,7 +109,6 @@ class MainActivity : ComponentActivity() {
 private fun GamePresenceScreen(
     usageGranted: Boolean,
     onGrantUsage: () -> Unit,
-    onRefresh: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpenDiscord: () -> Boolean,
