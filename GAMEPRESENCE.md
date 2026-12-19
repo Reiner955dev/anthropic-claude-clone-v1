@@ -9,7 +9,7 @@ Implementación Android independiente en la rama gamepresence-foundation. La ram
 - Cuando se detecta un juego nuevo, la app pregunta «¿Quieres mostrar este juego en Discord?» con botones Aceptar y Cancelar.
 - La elección se guarda localmente. Cancelar descarta el juego actual sin volver a mostrar el diálogo continuamente mientras siga en primer plano.
 - Se puede quitar manualmente el juego seleccionado.
-- Nueva sección de configuración de Discord: comprueba si la app oficial está instalada, permite abrirla y guardar el ID público de la aplicación de Discord.
+- Nueva sección de configuración de Discord: comprueba si la app oficial está instalada, permite abrirla y guardar el ID público de la aplicación de Discord. El Application ID `1583915878624395316` queda precargado y guardado automáticamente como valor inicial.
 - Se mantiene la detección local mediante UsageStatsManager y el servicio foreground.
 - Se elimina el contador de juegos instalados para no confundirlo con juegos abiertos.
 - Se añade selección manual de un nombre de juego, que prevalece sobre la detección automática.
@@ -19,7 +19,7 @@ Implementación Android independiente en la rama gamepresence-foundation. La ram
 ## Discord Rich Presence en Android
 La documentación actual de Discord indica que Rich Presence directo está disponible en Android con Discord Social SDK 1.10 o posterior, sin OAuth de cuenta para el flujo directo. Requiere:
 - La app de Discord instalada y con sesión iniciada.
-- Una aplicación registrada en Discord Developer Portal y su ID público.
+- Una aplicación registrada en Discord Developer Portal y su ID público (`1583915878624395316` para esta instalación de GamePresence).
 - El AAR oficial discord_partner_sdk.aar y el puente nativo Android/C++ integrado en el proyecto.
 
 Esta revisión prepara la interfaz, el cargador JNI y el puente nativo opcional; guarda el ID de aplicación localmente, pero TODAVÍA NO publica actividad mientras falte el AAR oficial. El binario AAR no está incluido en este repositorio; se descarga después de habilitar Discord Social SDK para una aplicación en el Developer Portal. El código JNI/CMake está preparado; la compilación nativa y las pruebas de publicación quedan pendientes hasta incorporar el AAR oficial. No se solicitan contraseñas, tokens de usuario ni credenciales privadas.
