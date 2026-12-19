@@ -8,13 +8,13 @@ object ApplicationIdValidator {
     private const val MAX_UNSIGNED_64 = "18446744073709551615"
 
     fun isValid(value: String): Boolean {
-        if (value.length !in 17..20 || value.any { it !in '0'..'9' }) return false
+        if (value.length !in 17..20 || value[0] == '0' ||
+            value.any { it !in '0'..'9' }
+        ) return false
 
         // Compare as decimal text to avoid signed Long overflow for unsigned Snowflakes.
-        val normalized = value.trimStart('0')
-        if (normalized.isEmpty()) return false
-        if (normalized.length < MAX_UNSIGNED_64.length) return true
-        if (normalized.length > MAX_UNSIGNED_64.length) return false
-        return normalized <= MAX_UNSIGNED_64
+        if (value.length < MAX_UNSIGNED_64.length) return true
+        if (value.length > MAX_UNSIGNED_64.length) return false
+        return value <= MAX_UNSIGNED_64
     }
 }
