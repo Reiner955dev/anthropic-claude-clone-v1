@@ -139,7 +139,6 @@ private fun GamePresenceScreen(
     val prefs = remember {
         context.getSharedPreferences(GameMonitorService.PREFS, android.content.Context.MODE_PRIVATE)
     }
-    val installedGameCount = remember { GameDetector.installedGameCount(context) }
 
     var enabled by remember { mutableStateOf(GameMonitorService.isRunning(context)) }
     var currentApp by remember { mutableStateOf("Abre un juego para detectarlo") }
@@ -153,6 +152,9 @@ private fun GamePresenceScreen(
     }
     var selectedGamePackage by remember {
         mutableStateOf(prefs.getString(GameMonitorService.KEY_SELECTED_GAME_PACKAGE, "").orEmpty())
+    }
+    var customGameName by remember {
+        mutableStateOf(prefs.getString(GameMonitorService.KEY_CUSTOM_GAME_NAME, "").orEmpty())
     }
 
     var pendingGameName by remember { mutableStateOf("") }
@@ -177,6 +179,7 @@ private fun GamePresenceScreen(
             gamesOnly = prefs.getBoolean(GameMonitorService.KEY_GAMES_ONLY, false)
             selectedGameName = prefs.getString(GameMonitorService.KEY_SELECTED_GAME_NAME, "").orEmpty()
             selectedGamePackage = prefs.getString(GameMonitorService.KEY_SELECTED_GAME_PACKAGE, "").orEmpty()
+            customGameName = prefs.getString(GameMonitorService.KEY_CUSTOM_GAME_NAME, "").orEmpty()
             discordInstalled = DiscordSetup.isInstalled(context)
             delay(1_000L)
         }
@@ -428,7 +431,7 @@ private fun GamePresenceScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                "$installedGameCount detectados",
+                                "Elección automática o manual",
                                 color = muted,
                                 style = MaterialTheme.typography.labelSmall
                             )
@@ -440,12 +443,13 @@ private fun GamePresenceScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Text(selectedGamePackage, color = muted, style = MaterialTheme.typography.labelSmall)
+                            Text(if (selectedGamePackage == "manual") "Juego personalizado" else selectedGamePackage, color = muted, style = MaterialTheme.typography.labelSmall)
                             TextButton(
                                 onClick = {
                                     prefs.edit()
                                         .remove(GameMonitorService.KEY_SELECTED_GAME_NAME)
                                         .remove(GameMonitorService.KEY_SELECTED_GAME_PACKAGE)
+                                        .remove(GameMonitorService.KEY_CUSTOM_GAME_NAME)
                                         .apply()
                                     selectedGameName = ""
                                     selectedGamePackage = ""
@@ -453,13 +457,41 @@ private fun GamePresenceScreen(
                             ) { Text("Dejar de mostrar este juego") }
                         } else {
                             Text(
-                                "Todavía no has elegido un juego. Cuando detectemos uno, podrás aceptar o cancelar.",
+                                "Todavía no has elegido un juego. Puedes aceptar uno detectado o escribir un nombre personalizado.",
                                 color = muted,
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
                 }
+
+                        HorizontalDivider(color = muted.copy(alpha = 0.22f))
+                        Text("Juego personalizado", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(
+                            value = customGameName,
+                            onValueChange = { customGameName = it.take(48) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Nombre que se mostrará") },
+                            placeholder = { Text("Ej. Mi aventura") },
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        Button(
+                            onClick = {
+                                val name = customGameName.trim()
+                                if (name.isNotEmpty()) {
+                                    prefs.edit()
+                                        .putString(GameMonitorService.KEY_CUSTOM_GAME_NAME, name)
+                                        .putString(GameMonitorService.KEY_SELECTED_GAME_NAME, name)
+                                        .putString(GameMonitorService.KEY_SELECTED_GAME_PACKAGE, "manual")
+                                        .apply()
+                                    selectedGameName = name
+                                    selectedGamePackage = "manual"
+                                }
+                            },
+                            enabled = customGameName.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Usar solo este juego") }
 
                 Card(
                     colors = CardDefaults.cardColors(containerColor = panel),
@@ -485,7 +517,7 @@ private fun GamePresenceScreen(
                                 )
                                 Text(
                                     if (discordInstalled) "Instalado · sesión no verificada" else "Discord no está instalado",
-                                    color = if (discordInstalled) success else Color(0xFFFFC46B),
+                                    color = Color(0xFFFFC46B),
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
