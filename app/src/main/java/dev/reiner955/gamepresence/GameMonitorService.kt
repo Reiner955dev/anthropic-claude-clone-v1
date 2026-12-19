@@ -48,10 +48,14 @@ class GameMonitorService : Service() {
                     val detected = GameDetector.foregroundApp(this@GameMonitorService)
                     val gamesOnly = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                         .getBoolean(KEY_GAMES_ONLY, false)
-                    val app = detected?.takeIf { !gamesOnly || it.isGame }
+                    // Keep reporting the foreground app even when Android does
+                    // not classify it as a game. The UI explains this and lets
+                    // the user opt into detecting ordinary apps.
+                    val app = detected
                     val status = when {
                         app == null -> "Esperando un juego o aplicación"
                         app.isGame -> "Jugando: ${app.label}"
+                        gamesOnly -> "Detectada: ${app.label} · no clasificada como juego"
                         else -> "En uso: ${app.label}"
                     }
                     getSystemService(NotificationManager::class.java)
