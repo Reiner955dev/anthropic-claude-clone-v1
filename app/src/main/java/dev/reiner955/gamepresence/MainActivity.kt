@@ -165,12 +165,17 @@ private fun GamePresenceScreen(
 
     var applicationId by remember {
         val savedId = prefs.getString(DiscordSetup.KEY_APPLICATION_ID, null)
-        if (savedId == null) {
+        // Remove the historical sample ID so it can never be mistaken for the
+        // user's own Discord application after upgrading from an older build.
+        val migratedId = savedId?.takeUnless {
+            it == DiscordSetup.LEGACY_SAMPLE_APPLICATION_ID
+        }.orEmpty()
+        if (savedId != migratedId) {
             prefs.edit()
-                .putString(DiscordSetup.KEY_APPLICATION_ID, DiscordSetup.DEFAULT_APPLICATION_ID)
+                .putString(DiscordSetup.KEY_APPLICATION_ID, migratedId)
                 .apply()
         }
-        mutableStateOf(savedId ?: DiscordSetup.DEFAULT_APPLICATION_ID)
+        mutableStateOf(migratedId)
     }
     var applicationIdError by remember { mutableStateOf(false) }
     var discordInstalled by remember { mutableStateOf(DiscordSetup.isInstalled(context)) }
