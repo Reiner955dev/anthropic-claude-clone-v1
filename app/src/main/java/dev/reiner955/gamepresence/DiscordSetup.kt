@@ -12,7 +12,7 @@ import android.content.pm.PackageManager
 object DiscordSetup {
     const val DISCORD_PACKAGE = "com.discord"
     const val KEY_APPLICATION_ID = "discord_application_id"
-    const val DEFAULT_APPLICATION_ID = "1583915878624395316"
+    const val DEFAULT_APPLICATION_ID = ""
 
     fun isInstalled(context: Context): Boolean = try {
         @Suppress("DEPRECATION")
