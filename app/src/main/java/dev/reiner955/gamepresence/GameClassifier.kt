@@ -1,20 +1,24 @@
 package dev.reiner955.gamepresence
 
-/**
- * Combines Android's game category with the user's explicit confirmation.
- * Android does not reliably classify every installed game, so a confirmed
- * package remains recognized on later launches without mislabeling other apps.
- */
+/** Classifies Android games and packages explicitly confirmed by the user. */
 internal object GameClassifier {
     fun isGame(
         androidClassifiedAsGame: Boolean,
         packageName: String,
-        confirmedGamePackage: String
+        confirmedGamePackages: Set<String>
     ): Boolean {
         if (androidClassifiedAsGame) return true
-        return packageName.isNotBlank() &&
-            confirmedGamePackage.isNotBlank() &&
-            confirmedGamePackage != "manual" &&
-            packageName == confirmedGamePackage
+        return packageName.isNotBlank() && packageName in confirmedGamePackages
     }
+
+    fun isGame(
+        androidClassifiedAsGame: Boolean,
+        packageName: String,
+        confirmedGamePackage: String
+    ): Boolean = isGame(
+        androidClassifiedAsGame,
+        packageName,
+        if (confirmedGamePackage.isBlank() || confirmedGamePackage == "manual") emptySet()
+        else setOf(confirmedGamePackage)
+    )
 }
