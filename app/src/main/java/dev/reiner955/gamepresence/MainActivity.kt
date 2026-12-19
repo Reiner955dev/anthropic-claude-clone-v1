@@ -516,14 +516,14 @@ private fun GamePresenceScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    if (discordInstalled) "Instalado · sesión no verificada" else "Discord no está instalado",
+                                    if (discordInstalled) "Discord instalado · cuenta sin verificar" else "Discord no está instalado",
                                     color = Color(0xFFFFC46B),
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
                         }
                         Text(
-                            "En Android, Discord Social SDK 1.10+ permite Rich Presence directo si Discord está instalado y tu sesión está iniciada.",
+                            "Puedes elegir y guardar un juego personalizado aunque Discord esté cerrado. Para publicarlo en tu perfil, Discord debe estar abierto y tu cuenta debe tener sesión iniciada; GamePresence no puede cambiar tu cuenta a online si estás desconectado.",
                             color = muted,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -594,7 +594,7 @@ private fun GamePresenceScreen(
                             Text(discordActionMessage, color = muted, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(
-                            if (DiscordNativeBridge.isAvailable) "SDK oficial detectado. La publicación requiere una cuenta con sesión iniciada en Discord." else "SDK oficial pendiente: añade discord_partner_sdk.aar en app/libs/ para activar la publicación real.",
+                            if (DiscordNativeBridge.isAvailable) "SDK oficial detectado. El juego se puede preparar sin conexión y se publicará cuando Discord esté abierto con tu sesión iniciada." else "Modo personalizado local disponible. La publicación real está pendiente de incorporar el SDK oficial de Discord; no se mostrará como conectado hasta verificarlo.",
                             color = Color(0xFFFFD18A),
                             style = MaterialTheme.typography.bodySmall
                         )
