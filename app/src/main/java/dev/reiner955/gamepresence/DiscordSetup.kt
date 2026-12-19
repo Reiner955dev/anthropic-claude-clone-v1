@@ -25,5 +25,5 @@ object DiscordSetup {
     }
 
     fun isValidApplicationId(value: String): Boolean =
-        value.length in 17..20 && value.all(Char::isDigit)
+        ApplicationIdValidator.isValid(value)
 }
