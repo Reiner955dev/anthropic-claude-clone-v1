@@ -1,13 +1,13 @@
 name: GamePresence Android
+
+# Builds are intentionally paused while the app integration is being completed.
+# Start a validation build manually with the workflow_dispatch button.
 on:
-  push:
-    branches: [gamepresence-foundation]
   workflow_dispatch:
-concurrency:
-  group: gamepresence-android-${{ github.ref }}
-  cancel-in-progress: true
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
