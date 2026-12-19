@@ -197,32 +197,38 @@ private fun GamePresenceScreen(
         }
     }
 
-    LaunchedEffect(currentPackage, currentIsGame, enabled, selectedGamePackage, gamesOnly) {
+    LaunchedEffect(currentPackage, currentIsGame, enabled, selectedGamePackage) {
         when {
-            !enabled -> {
+            !enabled || currentPackage.isBlank() -> {
                 showGamePrompt = false
                 promptedPackage = ""
             }
-            currentPackage.isBlank() -> {
+            currentIsGame || currentPackage == selectedGamePackage -> {
                 showGamePrompt = false
-                promptedPackage = ""
             }
-            gamesOnly && !currentIsGame -> {
-                showGamePrompt = false
-                promptedPackage = currentPackage
-            }
-            selectedGamePackage != "manual" && currentPackage != selectedGamePackage && currentPackage != promptedPackage -> {
-                pendingGameName = currentApp
-                pendingGamePackage = currentPackage
-                promptedPackage = currentPackage
-                showGamePrompt = true
+            else -> {
+                val rejected = prefs.getStringSet(
+                    GameMonitorService.KEY_REJECTED_GAME_PACKAGES, emptySet()
+                ).orEmpty()
+                val confirmed = prefs.getStringSet(
+                    GameMonitorService.KEY_CONFIRMED_GAME_PACKAGES, emptySet()
+                ).orEmpty()
+                if (currentPackage !in rejected &&
+                    currentPackage !in confirmed &&
+                    currentPackage != promptedPackage
+                ) {
+                    pendingGameName = currentApp
+                    pendingGamePackage = currentPackage
+                    promptedPackage = currentPackage
+                    showGamePrompt = true
+                } else {
+                    showGamePrompt = false
+                }
             }
         }
     }
 
     val rejectPendingGame = {
-        // Cancel only rejects the newly detected game; it must not erase
-        // a different game the user had already accepted.
         showGamePrompt = false
     }
 
@@ -634,9 +640,7 @@ private fun GamePresenceScreen(
     if (showGamePrompt && pendingGameName.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { rejectPendingGame() },
-            title = {
-                Text("¿Quieres mostrar este juego en Discord?")
-            },
+            title = { Text("¿Esta aplicación es un juego?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -644,13 +648,24 @@ private fun GamePresenceScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    Text("GamePresence detectó este juego. Puedes aceptar para seleccionarlo o cancelar para no mostrarlo.")
+                    Text(
+                        "Android no ha podido clasificar esta aplicación. " +
+                            "Confirma si es un juego para que GamePresence aprenda tu elección."
+                    )
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        val confirmed = prefs.getStringSet(
+                            GameMonitorService.KEY_CONFIRMED_GAME_PACKAGES, emptySet()
+                        ).orEmpty().toMutableSet().apply { add(pendingGamePackage) }
+                        val rejected = prefs.getStringSet(
+                            GameMonitorService.KEY_REJECTED_GAME_PACKAGES, emptySet()
+                        ).orEmpty().toMutableSet().apply { remove(pendingGamePackage) }
                         prefs.edit()
+                            .putStringSet(GameMonitorService.KEY_CONFIRMED_GAME_PACKAGES, confirmed)
+                            .putStringSet(GameMonitorService.KEY_REJECTED_GAME_PACKAGES, rejected)
                             .putString(GameMonitorService.KEY_SELECTED_GAME_NAME, pendingGameName)
                             .putString(GameMonitorService.KEY_SELECTED_GAME_PACKAGE, pendingGamePackage)
                             .apply()
@@ -658,13 +673,26 @@ private fun GamePresenceScreen(
                         selectedGamePackage = pendingGamePackage
                         showGamePrompt = false
                     }
-                ) { Text("Aceptar") }
+                ) { Text("Sí, es un juego") }
             },
             dismissButton = {
-                TextButton(onClick = { rejectPendingGame() }) { Text("Cancelar") }
+                TextButton(
+                    onClick = {
+                        val rejected = prefs.getStringSet(
+                            GameMonitorService.KEY_REJECTED_GAME_PACKAGES, emptySet()
+                        ).orEmpty().toMutableSet().apply { add(pendingGamePackage) }
+                        val confirmed = prefs.getStringSet(
+                            GameMonitorService.KEY_CONFIRMED_GAME_PACKAGES, emptySet()
+                        ).orEmpty().toMutableSet().apply { remove(pendingGamePackage) }
+                        prefs.edit()
+                            .putStringSet(GameMonitorService.KEY_REJECTED_GAME_PACKAGES, rejected)
+                            .putStringSet(GameMonitorService.KEY_CONFIRMED_GAME_PACKAGES, confirmed)
+                            .apply()
+                        showGamePrompt = false
+                    }
+                ) { Text("No, es una aplicación normal") }
             },
             shape = RoundedCornerShape(24.dp),
             containerColor = panel
         )
     }
-}
