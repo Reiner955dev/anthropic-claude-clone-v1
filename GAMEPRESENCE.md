@@ -1,4 +1,4 @@
-# GamePresence 0.4.0
+# GamePresence 0.5.0
 
 Implementación Android independiente en la rama gamepresence-foundation. La rama principal del repositorio no se modifica.
 
@@ -11,6 +11,10 @@ Implementación Android independiente en la rama gamepresence-foundation. La ram
 - Se puede quitar manualmente el juego seleccionado.
 - Nueva sección de configuración de Discord: comprueba si la app oficial está instalada, permite abrirla y guardar el ID público de la aplicación de Discord.
 - Se mantiene la detección local mediante UsageStatsManager y el servicio foreground.
+- Se elimina el contador de juegos instalados para no confundirlo con juegos abiertos.
+- Se añade selección manual de un nombre de juego, que prevalece sobre la detección automática.
+- Se añade icono adaptativo propio de GamePresence.
+- Se corrige el estado de primer plano al volver al launcher y se limpia el estado antiguo al iniciar el detector.
 
 ## Discord Rich Presence en Android
 La documentación actual de Discord indica que Rich Presence directo está disponible en Android con Discord Social SDK 1.10 o posterior, sin OAuth de cuenta para el flujo directo. Requiere:
@@ -32,3 +36,7 @@ Abre la pestaña Actions del repositorio, selecciona GamePresence Android y espe
 3. Incorporar el AAR oficial de Discord Social SDK y compilar el puente JNI/CMake opcional.
 4. Probar publicación y limpieza de presencia en una cuenta de prueba.
 5. Revisar compatibilidad, consumo y políticas de distribución.
+
+
+## Estado de compilación
+La compilación automática en cada push está pausada mientras se completa la integración. El workflow queda disponible mediante ejecución manual desde GitHub Actions. No se debe considerar lista una APK nueva hasta validar una ejecución manual completa.
