@@ -39,6 +39,18 @@ void start_callback_pump() {
 }
 }  // namespace
 
+// Stop the callback pump before the shared SDK client is destroyed. This keeps
+// the native library unload path from leaving a joinable std::thread behind.
+extern "C" JNIEXPORT void JNICALL
+JNI_OnUnload(JavaVM*, void*) {
+    g_callbacks_running.store(false);
+    if (g_callbacks_thread.joinable()) {
+        g_callbacks_thread.join();
+    }
+    std::lock_guard<std::mutex> lock(g_client_mutex);
+    g_client.reset();
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_dev_reiner955_gamepresence_DiscordNativeBridge_nativeInitialize(
     JNIEnv* env, jobject, jstring application_id) {
