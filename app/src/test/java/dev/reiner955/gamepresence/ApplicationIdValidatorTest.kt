@@ -28,9 +28,14 @@ class ApplicationIdValidatorTest {
     }
 
     @Test
+    fun rejectsLeadingZerosAndZeroOnlyIds() {
+        assertFalse(ApplicationIdValidator.isValid("012345678901234567"))
+        assertFalse(ApplicationIdValidator.isValid("00000000000000000000"))
+    }
+
+    @Test
     fun enforcesUnsigned64BitSnowflakeRange() {
         assertTrue(ApplicationIdValidator.isValid("18446744073709551615"))
         assertFalse(ApplicationIdValidator.isValid("18446744073709551616"))
-        assertFalse(ApplicationIdValidator.isValid("00000000000000000000"))
     }
 }
