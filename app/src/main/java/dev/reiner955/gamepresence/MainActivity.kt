@@ -206,12 +206,8 @@ private fun GamePresenceScreen(
     }
 
     val rejectPendingGame = {
-        prefs.edit()
-            .remove(GameMonitorService.KEY_SELECTED_GAME_NAME)
-            .remove(GameMonitorService.KEY_SELECTED_GAME_PACKAGE)
-            .apply()
-        selectedGameName = ""
-        selectedGamePackage = ""
+        // Cancel only rejects the newly detected game; it must not erase
+        // a different game the user had already accepted.
         showGamePrompt = false
     }
 
