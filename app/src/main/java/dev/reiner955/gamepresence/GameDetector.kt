@@ -38,12 +38,6 @@ object GameDetector {
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
                 val pkg = event.packageName ?: continue
-                if (pkg == context.packageName ||
-                    pkg.startsWith("com.android.systemui") ||
-                    pkg.startsWith("com.android.launcher") ||
-                    pkg == "com.sec.android.app.launcher"
-                ) continue
-
                 val resumed = if (Build.VERSION.SDK_INT >= 29) {
                     event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
                 } else {
@@ -63,6 +57,11 @@ object GameDetector {
             }
 
             val pkg = foregroundPackage ?: return null
+            if (pkg == context.packageName ||
+                pkg.startsWith("com.android.systemui") ||
+                pkg.startsWith("com.android.launcher") ||
+                pkg == "com.sec.android.app.launcher"
+            ) return null
             val info = context.packageManager.getApplicationInfo(pkg, 0)
             ForegroundApp(
                 pkg,
