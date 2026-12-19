@@ -130,6 +130,8 @@ class GameMonitorService : Service() {
         const val KEY_SELECTED_GAME_NAME = "selected_game_name"
         const val KEY_SELECTED_GAME_PACKAGE = "selected_game_package"
         const val KEY_CUSTOM_GAME_NAME = "custom_game_name"
+        const val KEY_CONFIRMED_GAME_PACKAGES = "confirmed_game_packages"
+        const val KEY_REJECTED_GAME_PACKAGES = "rejected_game_packages"
         const val ACTION_STOP = "dev.reiner955.gamepresence.STOP"
         fun isRunning(context: Context) = context.getSharedPreferences(PREFS,
             Context.MODE_PRIVATE).getBoolean(KEY_RUNNING, false)
