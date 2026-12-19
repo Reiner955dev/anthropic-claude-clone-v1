@@ -536,7 +536,7 @@ private fun GamePresenceScreen(
                         OutlinedTextField(
                             value = applicationId,
                             onValueChange = {
-                                applicationId = it.filter(Char::isDigit).take(20)
+                                applicationId = it.filter { digit -> digit in '0'..'9' }.take(20)
                                 applicationIdError = false
                             },
                             modifier = Modifier.fillMaxWidth(),
