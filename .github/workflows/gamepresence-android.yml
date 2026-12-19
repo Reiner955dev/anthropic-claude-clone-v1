@@ -8,7 +8,7 @@ on:
 
 # Keep only the newest validation build for this branch.
 concurrency:
-  group: gamepresence-android-${{ github.ref }}
+  group: gamepresence-android-validation-v2-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
