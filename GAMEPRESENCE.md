@@ -1,4 +1,4 @@
-# GamePresence 0.3.0
+# GamePresence 0.4.0
 
 Implementación Android independiente en la rama gamepresence-foundation. La rama principal del repositorio no se modifica.
 
@@ -18,7 +18,7 @@ La documentación actual de Discord indica que Rich Presence directo está dispo
 - Una aplicación registrada en Discord Developer Portal y su ID público.
 - El AAR oficial discord_partner_sdk.aar y el puente nativo Android/C++ integrado en el proyecto.
 
-Esta revisión prepara la interfaz y guarda el ID de aplicación localmente, pero TODAVÍA NO publica actividad en Discord. El binario AAR no está incluido en este repositorio; se descarga después de habilitar Discord Social SDK para una aplicación en el Developer Portal. La integración nativa y las pruebas de publicación quedan pendientes. No se solicitan contraseñas, tokens de usuario ni credenciales privadas.
+Esta revisión prepara la interfaz, el cargador JNI y el puente nativo opcional; guarda el ID de aplicación localmente, pero TODAVÍA NO publica actividad mientras falte el AAR oficial. El binario AAR no está incluido en este repositorio; se descarga después de habilitar Discord Social SDK para una aplicación en el Developer Portal. El código JNI/CMake está preparado; la compilación nativa y las pruebas de publicación quedan pendientes hasta incorporar el AAR oficial. No se solicitan contraseñas, tokens de usuario ni credenciales privadas.
 
 ## Privacidad
 La detección y las preferencias se procesan localmente. Esta versión no transmite historial de uso ni nombres de aplicaciones a un servidor.
@@ -29,6 +29,6 @@ Abre la pestaña Actions del repositorio, selecciona GamePresence Android y espe
 ## Pruebas pendientes
 1. Probar el detector con varios juegos en un Android real.
 2. Verificar el diálogo Aceptar/Cancelar con juegos clasificados por Android como CATEGORY_GAME.
-3. Integrar el AAR oficial de Discord Social SDK, su puente JNI y la llamada de Rich Presence sin autenticación.
+3. Incorporar el AAR oficial de Discord Social SDK y compilar el puente JNI/CMake opcional.
 4. Probar publicación y limpieza de presencia en una cuenta de prueba.
 5. Revisar compatibilidad, consumo y políticas de distribución.
