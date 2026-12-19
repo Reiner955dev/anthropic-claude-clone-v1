@@ -11,6 +11,10 @@ import android.os.Process
 data class ForegroundApp(val packageName: String, val label: String, val isGame: Boolean)
 
 object GameDetector {
+    private val eventLock = Any()
+    private var lastKnownPackage: String? = null
+    private var lastEventReadAt = 0L
+
     fun hasUsageAccess(context: Context): Boolean {
         val ops = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         @Suppress("DEPRECATION")
@@ -23,10 +27,14 @@ object GameDetector {
         return try {
             val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val end = System.currentTimeMillis()
-            val events = manager.queryEvents(end - 120_000L, end)
-            val event = UsageEvents.Event()
-            var current: String? = null
-            while (events.hasNextEvent()) {
+            val current = synchronized(eventLock) {
+                // Load one day of history once, then read only new events with a small overlap.
+                val start = if (lastEventReadAt == 0L) end - 24L * 60L * 60L * 1000L
+                    else (lastEventReadAt - 3_000L).coerceAtLeast(end - 120_000L)
+                val events = manager.queryEvents(start, end)
+                val event = UsageEvents.Event()
+                var known = lastKnownPackage
+                while (events.hasNextEvent()) {
                 events.getNextEvent(event)
                 val pkg = event.packageName ?: continue
                 val resumed = if (Build.VERSION.SDK_INT >= 29)
@@ -42,8 +50,12 @@ object GameDetector {
                     @Suppress("DEPRECATION")
                     event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND
                 }
-                if (resumed) current = pkg
-                if (paused && current == pkg) current = null
+                    if (resumed) known = pkg
+                    if (paused && known == pkg) known = null
+                }
+                lastKnownPackage = known
+                lastEventReadAt = end
+                known
             }
             current?.takeIf { it != context.packageName &&
                 !it.startsWith("com.android.systemui") &&
