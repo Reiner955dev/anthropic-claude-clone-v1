@@ -81,6 +81,7 @@ private fun GamePresenceScreen(
     var currentApp by remember { mutableStateOf("Todavía no hay actividad detectada") }
     var currentPackage by remember { mutableStateOf("") }
     var currentIsGame by remember { mutableStateOf(false) }
+    var gamesOnly by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val installedGameCount = remember { GameDetector.installedGameCount(context) }
 
@@ -92,6 +93,7 @@ private fun GamePresenceScreen(
                 ?: "No se detecta una aplicación en primer plano"
             currentPackage = prefs.getString(GameMonitorService.KEY_PACKAGE, null) ?: ""
             currentIsGame = prefs.getBoolean(GameMonitorService.KEY_IS_GAME, false)
+            gamesOnly = prefs.getBoolean(GameMonitorService.KEY_GAMES_ONLY, false)
             delay(1_000L)
         }
     }
@@ -200,6 +202,25 @@ private fun GamePresenceScreen(
                         Text(if (enabled) "Desactivar detector" else "Activar detector")
                     }
                     Icon(Icons.Default.Tune, null, tint = accent, modifier = Modifier.size(26.dp))
+                }
+
+                Card(colors = CardDefaults.cardColors(containerColor = panel),
+                    shape = RoundedCornerShape(16.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Detectar solo juegos", color = Color.White,
+                                fontWeight = FontWeight.SemiBold)
+                            Text("Ignora las aplicaciones que Android no clasifique como juegos.",
+                                color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = gamesOnly, onCheckedChange = { selected ->
+                            context.getSharedPreferences(GameMonitorService.PREFS,
+                                android.content.Context.MODE_PRIVATE).edit()
+                                .putBoolean(GameMonitorService.KEY_GAMES_ONLY, selected).apply()
+                            gamesOnly = selected
+                        })
+                    }
                 }
 
                 Text("$installedGameCount juegos identificados en el dispositivo",
