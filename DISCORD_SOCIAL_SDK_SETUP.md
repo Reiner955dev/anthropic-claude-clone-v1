@@ -19,7 +19,8 @@ No se utilizarán self-bots, tokens de usuario, scraping ni endpoints privados.
 - Apertura de Discord y acceso al Developer Portal: incorporados.
 - Validación/guardado local del ID público: incorporados.
 - Diálogo Aceptar/Cancelar para seleccionar un juego: incorporado.
-- AAR oficial, JNI, SetApplicationId y UpdateRichPresence: pendientes de añadir después de disponer del AAR legítimo. La app no debe mostrar “Conectado” ni afirmar que publicó presencia antes de que el SDK confirme éxito.
+- JNI/CMake, SetApplicationId y UpdateRichPresence: preparados en el repositorio.
+- AAR oficial: pendiente de descargar desde el Developer Portal y colocar en app/libs/ para activar el código nativo. La app no debe mostrar “Conectado” ni afirmar que publicó presencia mientras no se haya añadido el AAR y verificado una actualización real.
 
 ## Seguridad
 El ID de aplicación es público y no es una contraseña. No guardar secretos OAuth ni tokens personales en el APK. Si en el futuro se implementa vinculación de cuenta para funciones adicionales, debe utilizarse el flujo oficial PKCE del Social SDK y el esquema móvil discord-APP_ID:/authorize/callback.
