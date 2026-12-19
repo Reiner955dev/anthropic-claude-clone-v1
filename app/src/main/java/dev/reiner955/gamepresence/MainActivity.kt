@@ -79,16 +79,19 @@ private fun GamePresenceScreen(
 ) {
     var enabled by remember { mutableStateOf(false) }
     var currentApp by remember { mutableStateOf("Todavía no hay actividad detectada") }
+    var currentPackage by remember { mutableStateOf("") }
+    var currentIsGame by remember { mutableStateOf(false) }
+    val installedGameCount = remember { GameDetector.installedGameCount(androidx.compose.ui.platform.LocalContext.current) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     LaunchedEffect(Unit) {
         while (true) {
             enabled = GameMonitorService.isRunning(context)
-            currentApp = context.getSharedPreferences(
-                GameMonitorService.PREFS,
-                android.content.Context.MODE_PRIVATE
-            ).getString(GameMonitorService.KEY_CURRENT_APP, null)
+            val prefs = context.getSharedPreferences(GameMonitorService.PREFS, android.content.Context.MODE_PRIVATE)
+            currentApp = prefs.getString(GameMonitorService.KEY_CURRENT_APP, null)
                 ?: "No se detecta una aplicación en primer plano"
+            currentPackage = prefs.getString(GameMonitorService.KEY_PACKAGE, null) ?: ""
+            currentIsGame = prefs.getBoolean(GameMonitorService.KEY_IS_GAME, false)
             delay(1_000L)
         }
     }
@@ -172,11 +175,15 @@ private fun GamePresenceScreen(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            "El nombre se actualiza automáticamente mientras el servicio está activo.",
-                            color = Color.LightGray,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        if (enabled && currentPackage.isNotBlank()) {
+                            Text(if (currentIsGame) "Juego reconocido" else "Aplicación reconocida",
+                                color = if (currentIsGame) Color(0xFF8EDFC0) else Color(0xFFFFD18A),
+                                style = MaterialTheme.typography.labelMedium)
+                            Text(currentPackage, color = Color(0xFF9CA9C5),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text("La actividad se actualiza automáticamente cada dos segundos.",
+                            color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
@@ -194,6 +201,9 @@ private fun GamePresenceScreen(
                     }
                     Icon(Icons.Default.Tune, null, tint = accent, modifier = Modifier.size(26.dp))
                 }
+
+                Text("$installedGameCount juegos identificados en el dispositivo",
+                    color = Color(0xFF9CA9C5), style = MaterialTheme.typography.labelMedium)
 
                 Card(
                     colors = CardDefaults.cardColors(containerColor = panel),
