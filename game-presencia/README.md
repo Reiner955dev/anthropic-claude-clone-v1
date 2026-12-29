@@ -2,20 +2,27 @@
 
 Aplicación Android para detectar el juego activo y publicar su actividad en Discord.
 
-## Estado del desarrollo
+## Configuración de Discord
+- Discord Application ID: `1526664152536580196`
+- Rich Presence RPC sin autenticación está disponible en Android desde Social SDK 1.10+.
+- En Android, Discord debe estar instalado y el usuario debe haber iniciado sesión en la aplicación oficial.
+- La app debe integrar el paquete oficial `discord_partner_sdk.aar` y su biblioteca nativa siguiendo la guía Android del Social SDK.
+
+## Estado actual
 - Pantalla inicial Android y detección mediante Usage Access.
 - Comprobación de si Discord está instalado y acceso directo para abrirlo.
-- Integración real de Rich Presence todavía pendiente: no se muestra como conectada hasta que el SDK oficial esté integrado y probado.
+- Application ID registrado en la configuración del proyecto.
+- Integración nativa real pendiente de incorporar el SDK oficial y probar la comunicación RPC. No se debe mostrar como conectada antes de recibir confirmación de Discord.
 
-## Discord Rich Presence en Android
-Discord permite publicar Rich Presence por RPC sin un segundo login dentro de Game Presencia desde Social SDK 1.10+, siempre que Discord esté instalado y el usuario ya haya iniciado sesión en la app oficial. La app debe tener un Application ID válido y utilizar el SDK nativo oficial. No se debe pedir ni almacenar la contraseña de Discord.
+## Pasos técnicos pendientes
+1. Habilitar Discord Social SDK para esta aplicación desde Developer Portal y aceptar sus términos.
+2. Descargar el SDK oficial y agregar el AAR y las bibliotecas nativas Android a la estructura Gradle/NDK.
+3. Crear el puente JNI entre Kotlin y C++.
+4. Inicializar `discordpp::Client`, configurar `SetApplicationId(1526664152536580196)`, preparar la actividad y llamar `UpdateRichPresence`.
+5. Ejecutar `discordpp::RunCallbacks()` según el ciclo de vida requerido por el SDK.
+6. Probar con Discord instalado y sesión iniciada en un dispositivo real.
 
-Para terminar la integración se necesita:
-1. El Application ID público de la aplicación creada en Discord Developer Portal.
-2. El paquete oficial Discord Social SDK para Android/Standalone C++ y su configuración nativa.
-3. Compilar y probar en un dispositivo Android con Discord instalado y una sesión iniciada.
-
-No colocar client secrets ni contraseñas dentro del APK o del repositorio.
+No incluir client secrets ni contraseñas dentro del APK o del repositorio.
 
 ## Privacidad y límites
 Android no expone automáticamente el mapa, modo, partida o estadísticas internas de cualquier juego. La detección genérica identifica la aplicación activa y su tiempo de sesión. No usa root, accesibilidad ni métodos ocultos.
