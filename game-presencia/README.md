@@ -11,7 +11,7 @@ Aplicación Android para detectar el juego activo y publicar su actividad en Dis
 ## Estado actual
 - Pantalla inicial Android y detección mediante Usage Access.
 - Comprobación de si Discord está instalado y acceso directo para abrirlo.
-- Application ID registrado en la configuración del proyecto.
+- Application ID registrado en la documentación del proyecto.
 - Integración nativa real pendiente de incorporar el SDK oficial y probar la comunicación RPC. No se debe mostrar como conectada antes de recibir confirmación de Discord.
 
 ## Pasos técnicos pendientes
@@ -29,3 +29,5 @@ Android no expone automáticamente el mapa, modo, partida o estadísticas intern
 
 ## Compilación
 Abrir la carpeta `game-presencia` en Android Studio y compilar el módulo `app`.
+
+Última revisión de compilación: se alinearon los destinos JVM de Java y Kotlin en 17.
