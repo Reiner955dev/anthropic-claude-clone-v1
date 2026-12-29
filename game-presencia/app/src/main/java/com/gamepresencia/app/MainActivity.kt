@@ -5,25 +5,16 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,61 +25,44 @@ import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
     private var hasUsageAccess by mutableStateOf(false)
+    private var discordInstalled by mutableStateOf(false)
     private var detectedGame by mutableStateOf("Todavía no se detecta ningún juego")
-    private var lastChecked by mutableStateOf("Pulsa «Detectar ahora» para comprobar")
+    private var lastChecked by mutableStateOf("Pulsa Detectar ahora para comprobar")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        refreshPermission()
+        refreshStatus()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = Color(0xFF9B7BFF),
-                secondary = Color(0xFF55D6E8),
-                background = Color(0xFF080B16),
-                surface = Color(0xFF151A2B)
-            )) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF9B7BFF), secondary = Color(0xFF55D6E8))) {
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF080B16)) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp)
-                    ) {
+                    Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text("GAME PRESENCIA", color = Color(0xFFB9A5FF), fontSize = 13.sp)
                         Text("Tu actividad,\nrepresentada.", color = Color.White, fontSize = 30.sp)
-                        Text(
-                            "Detecta el juego que tienes abierto y registra el tiempo de sesión.",
-                            color = Color(0xFFABB3C8), fontSize = 14.sp
-                        )
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(22.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF171D30))
-                        ) {
-                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("ESTADO DE DETECCIÓN", color = Color(0xFF55D6E8), fontSize = 12.sp)
-                                Text(
-                                    if (hasUsageAccess) "Permiso concedido" else "Falta activar el permiso",
-                                    color = Color.White, fontSize = 20.sp
-                                )
-                                Text(detectedGame, color = Color(0xFFD5D9E8), fontSize = 15.sp)
-                                Text(lastChecked, color = Color(0xFF8993AC), fontSize = 12.sp)
+                        Text("Detecta el juego que tienes abierto y prepara tu actividad para Discord.", color = Color(0xFFABB3C8))
+                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF171D30))) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("DISCORD", color = Color(0xFF55D6E8), fontSize = 12.sp)
+                                Text(if (discordInstalled) "Discord está instalado" else "Falta instalar Discord", color = Color.White, fontSize = 19.sp)
+                                Text(if (discordInstalled) "Inicia sesión en la aplicación oficial. Game Presencia no necesita tu contraseña." else "Instala Discord y entra a tu cuenta desde su aplicación oficial.", color = Color(0xFFABB3C8), fontSize = 13.sp)
+                                Button(onClick = { openDiscord() }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (discordInstalled) "Abrir Discord" else "Buscar Discord en Play Store")
+                                }
+                                Text("Rich Presence: falta integrar y probar el SDK nativo oficial de Discord para Android.", color = Color(0xFFFFCF80), fontSize = 12.sp)
                             }
                         }
-                        Button(
-                            onClick = {
-                                if (!hasUsageAccess) startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                                else detectForegroundApp()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(if (hasUsageAccess) "Detectar ahora" else "Activar acceso de uso") }
-                        Button(
-                            onClick = { refreshPermission(); if (hasUsageAccess) detectForegroundApp() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Actualizar estado") }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Privacidad: la detección usa el permiso de acceso de uso de Android. No lee chats, contraseñas ni contenido interno de los juegos.",
-                            color = Color(0xFF8993AC), fontSize = 12.sp
-                        )
+                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF171D30))) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("DETECCIÓN DE JUEGOS", color = Color(0xFF55D6E8), fontSize = 12.sp)
+                                Text(if (hasUsageAccess) "Permiso concedido" else "Falta activar el permiso", color = Color.White, fontSize = 19.sp)
+                                Text(detectedGame, color = Color(0xFFD5D9E8))
+                                Text(lastChecked, color = Color(0xFF8993AC), fontSize = 12.sp)
+                                Button(onClick = { if (!hasUsageAccess) startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) else detectForegroundApp() }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (hasUsageAccess) "Detectar ahora" else "Activar acceso de uso")
+                                }
+                            }
+                        }
+                        OutlinedButton(onClick = { refreshStatus(); if (hasUsageAccess) detectForegroundApp() }, modifier = Modifier.fillMaxWidth()) { Text("Actualizar estado") }
+                        Text("Privacidad: no solicita contraseñas ni lee mensajes. La detección utiliza el permiso de acceso de uso que tú autorizas.", color = Color(0xFF8993AC), fontSize = 11.sp)
                     }
                 }
             }
@@ -97,45 +71,42 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        refreshPermission()
+        refreshStatus()
     }
 
-    private fun refreshPermission() {
-        val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-        hasUsageAccess = appOps.checkOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            android.os.Process.myUid(),
-            packageName
-        ) == AppOpsManager.MODE_ALLOWED
+    private fun refreshStatus() {
+        val ops = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        hasUsageAccess = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
+        discordInstalled = try {
+            if (Build.VERSION.SDK_INT >= 33) packageManager.getPackageInfo("com.discord", PackageManager.PackageInfoFlags.of(0))
+            else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo("com.discord", 0)
+            }
+            true
+        } catch (_: PackageManager.NameNotFoundException) { false }
+    }
+
+    private fun openDiscord() {
+        val launch = packageManager.getLaunchIntentForPackage("com.discord")
+        if (launch != null) startActivity(launch)
+        else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.discord")))
     }
 
     @Suppress("DEPRECATION")
     private fun detectForegroundApp() {
-        if (!hasUsageAccess) {
-            detectedGame = "Activa primero el acceso de uso"
-            return
-        }
+        if (!hasUsageAccess) { detectedGame = "Activa primero el acceso de uso"; return }
         val manager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val end = System.currentTimeMillis()
-        val events = manager.queryEvents(end - 15 * 60 * 1000L, end)
+        val now = System.currentTimeMillis()
+        val events = manager.queryEvents(now - 15 * 60 * 1000L, now)
         val event = UsageEvents.Event()
-        var foregroundPackage: String? = null
-
+        var foreground: String? = null
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            val isForeground = event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
-                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
-            val isBackground = event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
-                event.eventType == UsageEvents.Event.ACTIVITY_PAUSED
-            if (isForeground) foregroundPackage = event.packageName
-            if (isBackground && foregroundPackage == event.packageName) foregroundPackage = null
+            if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND || event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) foreground = event.packageName
+            if ((event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND || event.eventType == UsageEvents.Event.ACTIVITY_PAUSED) && foreground == event.packageName) foreground = null
         }
-
-        detectedGame = when {
-            foregroundPackage == null -> "No se encontró una aplicación activa reciente"
-            foregroundPackage == packageName -> "Game Presencia está en primer plano"
-            else -> foregroundPackage
-        }
+        detectedGame = foreground ?: "No se encontró una aplicación activa reciente"
         lastChecked = "Última comprobación: " + java.text.DateFormat.getTimeInstance().format(java.util.Date())
     }
 }
