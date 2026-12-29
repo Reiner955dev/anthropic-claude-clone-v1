@@ -12,16 +12,31 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+
+private val AppBackground = Color(0xFF080B16)
+private val PanelBackground = Color(0xFF151C2E)
+private val AccentPurple = Color(0xFFAD91FF)
+private val AccentCyan = Color(0xFF59D9E9)
+private val MutedText = Color(0xFFAAB4CA)
 
 class MainActivity : ComponentActivity() {
     private var hasUsageAccess by mutableStateOf(false)
@@ -34,64 +49,128 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(AppBackground.toArgb()),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(AppBackground.toArgb())
+        )
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         refreshStatus()
         initializeDiscordSdk()
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
-                primary = Color(0xFF9B7BFF),
-                secondary = Color(0xFF55D6E8)
+                primary = AccentPurple,
+                secondary = AccentCyan,
+                background = AppBackground,
+                surface = PanelBackground
             )) {
-                Surface(Modifier.fillMaxSize(), color = Color(0xFF080B16)) {
-                    Column(
-                        Modifier.fillMaxSize().padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                Surface(Modifier.fillMaxSize(), color = AppBackground) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .safeDrawingPadding(),
+                        contentAlignment = Alignment.TopCenter
                     ) {
-                        Text("GAME PRESENCIA", color = Color(0xFFB9A5FF), fontSize = 13.sp)
-                        Text("Tu actividad,\nrepresentada.", color = Color.White, fontSize = 30.sp)
-                        Text(
-                            "Detecta el juego que tienes abierto y comparte tu actividad en Discord.",
-                            color = Color(0xFFABB3C8)
-                        )
-
-                        Card(
-                            Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(22.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF171D30))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 620.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("DISCORD RICH PRESENCE", color = Color(0xFF55D6E8), fontSize = 12.sp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(
+                                        "GAME PRESENCIA",
+                                        color = AccentPurple,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 2.sp
+                                    )
+                                    Text(
+                                        "Tu actividad,\nrepresentada.",
+                                        color = Color.White,
+                                        fontSize = 30.sp,
+                                        lineHeight = 35.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = AccentPurple.copy(alpha = 0.13f),
+                                    modifier = Modifier.size(54.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text("GP", color = AccentPurple, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                                    }
+                                }
+                            }
+
+                            Text(
+                                "Detecta el juego que tienes abierto y comparte tu actividad en Discord.",
+                                color = MutedText,
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp
+                            )
+
+                            StatusCard(
+                                title = "DISCORD RICH PRESENCE",
+                                accent = AccentCyan
+                            ) {
                                 Text(
                                     if (discordInstalled) "Discord está instalado" else "Falta instalar Discord",
-                                    color = Color.White, fontSize = 19.sp
+                                    color = Color.White,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     if (discordInstalled)
                                         "Abre Discord e inicia sesión en su aplicación oficial. No compartas tu contraseña con Game Presencia."
                                     else
                                         "Instala Discord y abre tu cuenta desde su aplicación oficial.",
-                                    color = Color(0xFFABB3C8), fontSize = 13.sp
+                                    color = MutedText,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp
                                 )
-                                Button(onClick = { openDiscord() }, modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    onClick = { openDiscord() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
                                     Text(if (discordInstalled) "Abrir Discord" else "Buscar Discord en Play Store")
                                 }
-                                Text(discordSdkStatus, color = Color(0xFFFFCF80), fontSize = 12.sp)
-                            }
-                        }
-
-                        Card(
-                            Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(22.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF171D30))
-                        ) {
-                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("DETECCIÓN DE JUEGOS", color = Color(0xFF55D6E8), fontSize = 12.sp)
                                 Text(
-                                    if (hasUsageAccess) "Permiso concedido" else "Falta activar el permiso",
-                                    color = Color.White, fontSize = 19.sp
+                                    discordSdkStatus,
+                                    color = Color(0xFFFFCF80),
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp
                                 )
-                                Text(detectedGame, color = Color(0xFFD5D9E8))
-                                Text(lastChecked, color = Color(0xFF8993AC), fontSize = 12.sp)
+                            }
+
+                            StatusCard(
+                                title = "DETECCIÓN DE JUEGOS",
+                                accent = AccentPurple
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (hasUsageAccess) Color(0xFF4DD6A3).copy(alpha = 0.15f) else Color(0xFFFFC66D).copy(alpha = 0.15f),
+                                        modifier = Modifier.size(9.dp)
+                                    ) {}
+                                    Text(
+                                        if (hasUsageAccess) "Permiso concedido" else "Falta activar el permiso",
+                                        color = Color.White,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Text(detectedGame, color = Color(0xFFE0E5F2), fontSize = 14.sp)
+                                Text(lastChecked, color = MutedText, fontSize = 12.sp)
                                 Button(
                                     onClick = {
                                         if (!hasUsageAccess) {
@@ -100,25 +179,66 @@ class MainActivity : ComponentActivity() {
                                             detectForegroundApp()
                                         }
                                     },
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Text(if (hasUsageAccess) "Detectar ahora" else "Activar acceso de uso")
                                 }
                             }
+
+                            OutlinedButton(
+                                onClick = { refreshStatus(); if (hasUsageAccess) detectForegroundApp() },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text("Actualizar estado")
+                            }
+
+                            Surface(
+                                color = Color(0xFF101626),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    "Privacidad: no solicita contraseñas ni lee mensajes. La detección utiliza el permiso de acceso de uso que tú autorizas.",
+                                    modifier = Modifier.padding(15.dp),
+                                    color = MutedText,
+                                    fontSize = 11.sp,
+                                    lineHeight = 17.sp
+                                )
+                            }
                         }
-
-                        OutlinedButton(
-                            onClick = { refreshStatus(); if (hasUsageAccess) detectForegroundApp() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Actualizar estado") }
-
-                        Text(
-                            "Privacidad: no solicita contraseñas ni lee mensajes. La detección utiliza el permiso de acceso de uso que tú autorizas.",
-                            color = Color(0xFF8993AC), fontSize = 11.sp
-                        )
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun StatusCard(
+        title: String,
+        accent: Color,
+        content: @Composable ColumnScope.() -> Unit
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = PanelBackground)
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = {
+                    Text(
+                        title,
+                        color = accent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp
+                    )
+                    content()
+                }
+            )
         }
     }
 
